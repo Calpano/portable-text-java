@@ -42,5 +42,5 @@ Asked to, it nests marks as they are listed, and takes marks on inline objects i
 == In JavaScript
 
 The sources transpile with https://github.com/google/j2cl[J2CL] as they are.
-`j2cl-maven-plugin` of `org.treblereel` takes them from the sources jar, so a J2CL project in another build depends on this module twice: once as usual, and once with `<classifier>sources</classifier>`.
+They are in the jar, where `j2cl-maven-plugin` of `org.treblereel` looks for them, so a J2CL project depends on this module as on any other.
 J2CL's library lacks what `java.util` got late, such as `Stream.toList()` and `List.getLast()`; `J2clSubsetTest` keeps that out.
