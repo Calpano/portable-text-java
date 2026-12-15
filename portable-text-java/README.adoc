@@ -1,0 +1,45 @@
+= portable-text-java
+:toc:
+
+https://github.com/portabletext/portabletext[Portable Text] in Java: the model, JSON, schemas, and what renderers need.
+It knows nothing of AsciiDoc and has no dependencies.
+
+[source,java]
+----
+List<Node> nodes = PortableText.parse(json);
+String text = PortableText.toPlainText(nodes);
+String back = PortableText.write(nodes);
+----
+
+[[model]]
+== Model
+
+A `Node` is one of three records, none of which changes.
+
+`Block`:: A block of text: style, children, mark definitions, and perhaps a kind and a level of list.
+`Span`:: Text in a block, with its marks.
+`ObjectNode`:: Anything else with a `_type`: an image, code, a table, the definition of a mark, or any data.
+
+Fields that the specification does not name stay, as JSON, and so does what is not as its type should be.
+What is read is written again as the same JSON, apart from the order of fields and a `null` where the specification has an optional field.
+
+[[toolkit]]
+== What else there is
+
+`Schema`:: Which styles, lists, marks and objects there are, as in `@portabletext/schema`.
+Schemas that are nested in others are not resolved.
+`Validator`:: Says what is not as the specification or a schema has it.
+`MarksTree`:: A block's children as a tree, for formats in which marks nest.
+Asked to, it nests marks as they are listed, and takes marks on inline objects into account, which the specification does not have.
+`ListTree`:: Which blocks are in one list, and which lists are nested.
+`Keys`:: Makes keys, each of them once.
+`Json`:: Reads and writes JSON.
+
+`MarksTree` and `ListTree` are the trees of `@portabletext/toolkit`, which is under the MIT license; see `META-INF/LICENSE-portabletext`.
+
+[[j2cl]]
+== In JavaScript
+
+The sources transpile with https://github.com/google/j2cl[J2CL] as they are.
+`j2cl-maven-plugin` of `org.treblereel` takes them from the sources jar, so a J2CL project in another build depends on this module twice: once as usual, and once with `<classifier>sources</classifier>`.
+J2CL's library lacks what `java.util` got late, such as `Stream.toList()` and `List.getLast()`; `J2clSubsetTest` keeps that out.
