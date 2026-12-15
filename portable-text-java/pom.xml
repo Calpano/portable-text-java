@@ -11,14 +11,6 @@
   <artifactId>portable-text-java</artifactId>
   <name>portable-text-java</name>
   <description>Portable Text in Java: its model, JSON, schemas, and what renderers need. Zero dependencies.</description>
-  <!-- As it was in adoc-java, where it comes from. -->
-  <licenses>
-    <license>
-      <name>Eclipse Public License 2.0</name>
-      <url>https://www.eclipse.org/legal/epl-2.0/</url>
-      <distribution>repo</distribution>
-    </license>
-  </licenses>
   <dependencies>
     <dependency>
       <groupId>org.assertj</groupId>
