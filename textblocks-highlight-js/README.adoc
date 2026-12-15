@@ -35,4 +35,4 @@ The build puts everything into `target/classes`, and so at the root of the jar, 
 
 With `-Pjs`, a test compares the tokens of a sample text in every language, and the kinds of all scopes.
 
-There is one known difference: where some grammars look at single characters, an emoji in plain text can be a token of its own on the JVM.
+Differences are left only for a few odd cases with characters outside the basic plane, such as a joined emoji as a name in Julia.

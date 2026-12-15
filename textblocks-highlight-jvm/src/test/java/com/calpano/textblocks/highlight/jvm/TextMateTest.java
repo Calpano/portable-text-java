@@ -87,6 +87,9 @@ class TextMateTest {
         "xml | <a b=\"c\"/> | nt:<a na:b s2:\"c\" nt:/>",
         "yaml | a: b | na:a p:: s:b",
         "sql | SELECT 1 -- c | k:SELECT mi:1 c1:-- c",
+        "go | x := '😀' | nv:x o::= s:' no:😀 s:'",
+        "swift | a 😀 b = 1 | o:= mi:1",
+        "ruby | def größe(x) | k:def nf:größe p:( p:)",
         "python | def f(): # c | kd:def nf:f p:(): c1:# c",
     })
     void tokens(String language, String source, String expected) {

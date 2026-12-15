@@ -17,9 +17,9 @@ import static com.google.common.truth.Truth.assertWithMessage;
 /** Runs the highlighter in Node.js, and compares it with the JVM's. */
 class JsHighlighterTest {
 
-    /** No emoji: TextMate has another sign stand in for it, which some grammars take for an operator. */
-    private static final String SOURCE = "<?php x = \"a ${b}\"; // c\n/* d */ <e f='g'>{{h}} # i</e>\n\n$ ls | grep -v \"\\n\" 'üé'\n"
-            + "GET / HTTP/1.1\nfunc f(x: Int) -> {\n  key: [1, 2.5, 0xff, null, true]\n}\n# *a* `b`\npublic static int x = 1; -- d\n";
+    private static final String SOURCE = "<?php x = \"a ${b}\"; // c\n/* d */ <e f='g'>{{h}} # i</e>\n\n$ ls | grep -v \"\\n\" 'ü😀'\n"
+            + "GET / HTTP/1.1\nfunc f(x: Int) -> {\n  key: [1, 2.5, 0xff, null, true]\n}\n# *a* `b`\npublic static int x = 1; -- d\n"
+            + "a 😀 b = '😀'; // 👩‍💻 \ud835\udc9c \ud835\udcb6 😀😀 c = 2\nx😀y(\"😀\", 3)\nlet \ud835\udc9c = `😀` + 1\n";
 
     /** What {@code script} writes with {@code out(...)}, a line each. */
     private static List<String> node(String script) throws IOException, InterruptedException {

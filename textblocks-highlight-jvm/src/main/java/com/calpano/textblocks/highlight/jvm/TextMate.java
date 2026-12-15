@@ -2,6 +2,9 @@ package com.calpano.textblocks.highlight.jvm;
 
 import com.calpano.textblocks.highlight.Highlighter;
 import com.calpano.textblocks.highlight.Scopes;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonParser;
+import com.google.gson.JsonPrimitive;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
@@ -13,6 +16,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.regex.Pattern;
@@ -43,6 +47,12 @@ public final class TextMate implements Highlighter {
     }
 
     private static final Pattern STYLE = Pattern.compile("[a-z0-9_.]+");
+
+    /** The fields of a grammar that are patterns. */
+    private static final Set<String> PATTERNS = Set.of("match", "begin", "end", "while");
+
+    /** Where a pattern starts so and joni does not take it, TM4E writes it another way; so the start has to stay. */
+    private static final List<String> REWRITTEN = List.of("(?<!\\.\\s*)", "(?<=^\\s*)", "(?<=\\s*\\.)", "(?<=\\S\\s+)");
 
     private record Language(String file, String scope) {}
 
@@ -86,30 +96,37 @@ public final class TextMate implements Highlighter {
     }
 
     /**
-     * The line as TM4E counts it right: a character outside the basic plane, which is two in Java, makes it say
-     * wrong places from there on. What stands for it is a letter or a sign, as it is, twice.
+     * The line as TM4E counts it right. Of a character outside the basic plane, which is two in Java, it says places
+     * as if it were one, but cuts text as if it were two. So one of the same category stands for it, which no grammar
+     * names by itself.
      */
     private static String countable(String line) {
-        StringBuilder out = null;
-        for (int i = 0; i + 1 < line.length(); i++) {
-            if (Character.isSurrogatePair(line.charAt(i), line.charAt(i + 1))) {
-                out = out == null ? new StringBuilder(line) : out;
-                char stand = Character.isLetter(line.codePointAt(i)) ? '\u4e00' : '\u2603';
-                out.setCharAt(i, stand);
-                out.setCharAt(i + 1, stand);
-            }
+        if (line.codePointCount(0, line.length()) == line.length()) {
+            return line;
         }
-        return out == null ? line : out.toString();
+        StringBuilder out = new StringBuilder();
+        line.codePoints().forEach(c -> out.append(Character.isBmpCodePoint(c) ? (char) c : switch (Character.getType(c)) {
+            case Character.UPPERCASE_LETTER -> '\ua640';
+            case Character.LOWERCASE_LETTER -> '\ua641';
+            case Character.DECIMAL_DIGIT_NUMBER -> '\ua620';
+            case Character.MODIFIER_SYMBOL -> '\ua700';
+            default -> Character.isLetter(c) ? '\ua000' : '\ua490';
+        }));
+        return out.toString();
     }
 
     private static List<Token> tokens(String line, IToken[] found) {
         List<Token> tokens = new ArrayList<>();
         int at = 0;
+        int counted = 0;
+        int length = line.codePointCount(0, line.length());
         for (IToken token : found) {
-            int end = Math.min(token.getEndIndex(), line.length());
+            int count = Math.min(token.getEndIndex(), length);
+            int end = count > counted ? line.offsetByCodePoints(at, count - counted) : at;
             if (end > at) {
                 add(tokens, Scopes.kind(token.getScopes()), line.substring(at, end));
                 at = end;
+                counted = count;
             }
         }
         if (at < line.length()) {
@@ -129,6 +146,31 @@ public final class TextMate implements Highlighter {
         }
     }
 
+    /**
+     * The grammar with {@code \w}, {@code \d} and the like as letters and digits of all scripts, as they are in Visual
+     * Studio Code; for joni they are ASCII only, unless a pattern says otherwise.
+     */
+    private static String unicode(String grammar) {
+        JsonElement json = JsonParser.parseString(grammar);
+        unicode(json);
+        return json.toString();
+    }
+
+    private static void unicode(JsonElement node) {
+        if (node.isJsonArray()) {
+            node.getAsJsonArray().forEach(TextMate::unicode);
+        } else if (node.isJsonObject()) {
+            for (var field : node.getAsJsonObject().entrySet()) {
+                JsonElement value = field.getValue();
+                if (!value.isJsonPrimitive()) {
+                    unicode(value);
+                } else if (PATTERNS.contains(field.getKey()) && REWRITTEN.stream().noneMatch(value.getAsString()::startsWith)) {
+                    field.setValue(new JsonPrimitive("(?u)" + value.getAsString()));
+                }
+            }
+        }
+    }
+
     private IGrammar grammar(String language) {
         if (language == null) {
             return null;
@@ -144,7 +186,8 @@ public final class TextMate implements Highlighter {
                 @Override
                 public IGrammarSource getGrammarSource(String scope) {
                     Language wanted = byScope.get(scope);
-                    return wanted == null ? null : IGrammarSource.fromResource(TextMate.class, wanted.file());
+                    return wanted == null ? null
+                            : IGrammarSource.fromString(IGrammarSource.ContentType.JSON, unicode(read(wanted.file())));
                 }
             });
         }
