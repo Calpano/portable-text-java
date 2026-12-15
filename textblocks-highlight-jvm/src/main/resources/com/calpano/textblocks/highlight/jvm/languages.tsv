@@ -1,0 +1,76 @@
+bat	source.batchfile	bat batch cmd
+bibtex	text.bibtex	bib bibtex
+c	source.c	c
+clojure	source.clojure	clj clojure
+coffeescript	source.coffee	coffee coffeescript
+cpp	source.cpp	c++ cpp
+cpp_embedded_latex	source.cpp.embedded.latex	cpp_embedded_latex
+csharp	source.cs	c# cs csharp
+css	source.css	css
+cypher	source.cypher	cql cypher
+dart	source.dart	dart
+diff	source.diff	diff patch
+dockerfile	source.dockerfile	docker dockerfile
+dotenv	source.dotenv	dotenv
+erlang	source.erlang	erl erlang
+fsharp	source.fsharp	f# fs fsharp
+gherkin	text.gherkin.feature	gherkin
+git-commit	text.git-commit	git-commit
+git-rebase	text.git-rebase	git-rebase
+go	source.go	go golang
+graphql	source.graphql	gql graphql
+groovy	source.groovy	gradle groovy
+handlebars	text.html.handlebars	handlebars hbs
+haskell	source.haskell	haskell hs
+hlsl	source.hlsl	hlsl
+html	text.html.derivative	html
+http	source.http	http
+ignore	source.ignore	gitignore ignore
+ini	source.ini	ini properties
+jade	text.pug	jade pug
+java	source.java	java
+javascript	source.js	cjs javascript js mjs
+javascriptreact	source.js.jsx	javascriptreact jsx
+json	source.json	json
+json5	source.json5	json5
+jsonc	source.json.comments	jsonc
+jsonl	source.json.lines	jsonl
+julia	source.julia	jl julia
+kotlin	source.kotlin	kotlin kt kts
+latex	text.tex.latex	latex
+less	source.css.less	less
+lua	source.lua	lua
+makefile	source.makefile	make makefile
+markdown	text.html.markdown	markdown md
+objective-c	source.objc	objc objective-c objectivec
+objective-cpp	source.objcpp	objcpp objective-cpp
+perl	source.perl	perl pl
+php	source.php	php
+powershell	source.powershell	powershell ps ps1 pwsh
+proto	source.proto	proto protobuf
+python	source.python	py python python3
+r	source.r	r
+raku	source.perl.6	raku
+razor	text.html.cshtml	cshtml razor
+restructuredtext	source.rst	restructuredtext rst
+ruby	source.ruby	rb ruby
+rust	source.rust	rs rust
+scala	source.scala	scala
+scss	source.css.scss	scss
+shaderlab	source.shaderlab	shaderlab
+shellscript	source.shell	bash ksh sh shell shellscript zsh
+shellsession	text.shell-session	console shellsession
+source.c.platform	source.c.platform	source.c.platform
+source.regexp.python	source.regexp.python	regex regexp source.regexp.python
+source.sassdoc	source.sassdoc	source.sassdoc
+sql	source.sql	sql
+swift	source.swift	swift
+tex	text.tex	tex
+text.html.basic	text.html.basic	html text.html.basic xhtml
+typescript	source.ts	cts mts ts typescript
+typescriptreact	source.tsx	tsx typescriptreact
+vb	source.asp.vb.net	vb vbnet
+xml	text.xml	svg xml
+xsl	text.xml.xsl	xsl xslt
+yaml	source.yaml	yaml yml
+zig	source.zig	zig

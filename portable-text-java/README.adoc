@@ -33,6 +33,7 @@ Schemas that are nested in others are not resolved.
 Asked to, it nests marks as they are listed, and takes marks on inline objects into account, which the specification does not have.
 `ListTree`:: Which blocks are in one list, and which lists are nested.
 `Keys`:: Makes keys, each of them once.
+`ObjectNodes`:: Replaces objects, such as code or diagrams, wherever they are in the text.
 `Json`:: Reads and writes JSON.
 
 `MarksTree` and `ListTree` are the trees of `@portabletext/toolkit`, which is under the MIT license; see `META-INF/LICENSE-portabletext`.

@@ -1,0 +1,97 @@
+pre.rouge table td { padding: 5px; }
+pre.rouge table pre { margin: 0; }
+pre.rouge, pre.rouge .w {
+  color: #282828;
+  background-color: #fbf1c7;
+}
+pre.rouge .err {
+  color: #9d0006;
+  background-color: #fbf1c7;
+  font-weight: bold;
+}
+pre.rouge .c, pre.rouge .ch, pre.rouge .cd, pre.rouge .cm, pre.rouge .cpf, pre.rouge .c1, pre.rouge .cs {
+  color: #928374;
+  font-style: italic;
+}
+pre.rouge .cp {
+  color: #427b58;
+}
+pre.rouge .nt {
+  color: #9d0006;
+}
+pre.rouge .o, pre.rouge .ow {
+  color: #282828;
+}
+pre.rouge .p, pre.rouge .pi {
+  color: #282828;
+}
+pre.rouge .gi {
+  color: #79740e;
+  background-color: #fbf1c7;
+}
+pre.rouge .gd {
+  color: #9d0006;
+  background-color: #fbf1c7;
+}
+pre.rouge .gh {
+  color: #79740e;
+  font-weight: bold;
+}
+pre.rouge .ge {
+  font-style: italic;
+}
+pre.rouge .ges {
+  font-weight: bold;
+  font-style: italic;
+}
+pre.rouge .gs {
+  font-weight: bold;
+}
+pre.rouge .k, pre.rouge .kn, pre.rouge .kp, pre.rouge .kr, pre.rouge .kv {
+  color: #9d0006;
+}
+pre.rouge .kc {
+  color: #8f3f71;
+}
+pre.rouge .kt {
+  color: #b57614;
+}
+pre.rouge .kd {
+  color: #af3a03;
+}
+pre.rouge .s, pre.rouge .sb, pre.rouge .sc, pre.rouge .dl, pre.rouge .sd, pre.rouge .s2, pre.rouge .sh, pre.rouge .sx, pre.rouge .s1 {
+  color: #79740e;
+  font-style: italic;
+}
+pre.rouge .si {
+  color: #79740e;
+  font-style: italic;
+}
+pre.rouge .sr {
+  color: #79740e;
+  font-style: italic;
+}
+pre.rouge .sa {
+  color: #9d0006;
+}
+pre.rouge .se {
+  color: #af3a03;
+}
+pre.rouge .nn {
+  color: #427b58;
+}
+pre.rouge .nc {
+  color: #427b58;
+}
+pre.rouge .no {
+  color: #8f3f71;
+}
+pre.rouge .na {
+  color: #79740e;
+}
+pre.rouge .m, pre.rouge .mb, pre.rouge .mf, pre.rouge .mh, pre.rouge .mi, pre.rouge .il, pre.rouge .mo, pre.rouge .mx {
+  color: #8f3f71;
+}
+pre.rouge .ss {
+  color: #076678;
+}

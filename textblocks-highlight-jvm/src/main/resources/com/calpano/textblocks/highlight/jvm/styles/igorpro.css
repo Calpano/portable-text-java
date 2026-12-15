@@ -1,0 +1,45 @@
+pre.rouge table td { padding: 5px; }
+pre.rouge table pre { margin: 0; }
+pre.rouge, pre.rouge .w {
+  color: #444444;
+}
+pre.rouge .cp {
+  color: #CC00A3;
+}
+pre.rouge .cs {
+  color: #CC00A3;
+}
+pre.rouge .c, pre.rouge .ch, pre.rouge .cd, pre.rouge .cm, pre.rouge .cpf, pre.rouge .c1 {
+  color: #FF0000;
+}
+pre.rouge .ge {
+  font-style: italic;
+}
+pre.rouge .ges {
+  font-weight: bold;
+  font-style: italic;
+}
+pre.rouge .gs {
+  font-weight: bold;
+}
+pre.rouge .kc {
+  color: #C34E00;
+}
+pre.rouge .kd {
+  color: #0000FF;
+}
+pre.rouge .kr {
+  color: #007575;
+}
+pre.rouge .k, pre.rouge .kn, pre.rouge .kp, pre.rouge .kt, pre.rouge .kv {
+  color: #0000FF;
+}
+pre.rouge .s, pre.rouge .sb, pre.rouge .sc, pre.rouge .dl, pre.rouge .sd, pre.rouge .s2, pre.rouge .se, pre.rouge .sh, pre.rouge .si, pre.rouge .sx, pre.rouge .sr, pre.rouge .s1, pre.rouge .ss {
+  color: #009C00;
+}
+pre.rouge .sa {
+  color: #0000FF;
+}
+pre.rouge .nb, pre.rouge .bp {
+  color: #C34E00;
+}

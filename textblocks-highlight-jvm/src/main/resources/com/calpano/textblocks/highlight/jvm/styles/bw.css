@@ -1,0 +1,70 @@
+pre.rouge table td { padding: 5px; }
+pre.rouge table pre { margin: 0; }
+pre.rouge, pre.rouge .w {
+  color: #000000;
+  background-color: #ffffff;
+}
+pre.rouge .c, pre.rouge .ch, pre.rouge .cd, pre.rouge .cm, pre.rouge .cpf, pre.rouge .c1, pre.rouge .cs {
+  font-style: italic;
+}
+pre.rouge .cp {
+}
+pre.rouge .k, pre.rouge .kc, pre.rouge .kd, pre.rouge .kn, pre.rouge .kr, pre.rouge .kv {
+  font-weight: bold;
+}
+pre.rouge .kp {
+}
+pre.rouge .kt {
+}
+pre.rouge .o, pre.rouge .ow {
+  font-weight: bold;
+}
+pre.rouge .nc {
+  font-weight: bold;
+}
+pre.rouge .nn {
+  font-weight: bold;
+}
+pre.rouge .ne {
+  font-weight: bold;
+}
+pre.rouge .ni {
+  font-weight: bold;
+}
+pre.rouge .nt {
+  font-weight: bold;
+}
+pre.rouge .s, pre.rouge .sb, pre.rouge .sc, pre.rouge .dl, pre.rouge .sd, pre.rouge .s2, pre.rouge .sh, pre.rouge .sx, pre.rouge .sr, pre.rouge .s1, pre.rouge .ss {
+  font-style: italic;
+}
+pre.rouge .sa {
+  font-weight: bold;
+}
+pre.rouge .si {
+  font-weight: bold;
+}
+pre.rouge .se {
+  font-weight: bold;
+}
+pre.rouge .gh {
+  font-weight: bold;
+}
+pre.rouge .gu {
+  font-weight: bold;
+}
+pre.rouge .ge {
+  font-style: italic;
+}
+pre.rouge .ges {
+  font-weight: bold;
+  font-style: italic;
+}
+pre.rouge .gs {
+  font-weight: bold;
+}
+pre.rouge .gp {
+  font-weight: bold;
+}
+pre.rouge .err {
+  color: #FF0000;
+}

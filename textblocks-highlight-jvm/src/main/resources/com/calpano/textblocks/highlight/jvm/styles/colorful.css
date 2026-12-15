@@ -1,0 +1,178 @@
+pre.rouge table td { padding: 5px; }
+pre.rouge table pre { margin: 0; }
+pre.rouge, pre.rouge .w {
+  color: #bbbbbb;
+  background-color: #000;
+}
+pre.rouge .c, pre.rouge .ch, pre.rouge .cd, pre.rouge .cm, pre.rouge .cpf, pre.rouge .c1 {
+  color: #888;
+}
+pre.rouge .cp {
+  color: #579;
+}
+pre.rouge .cs {
+  color: #cc0000;
+  font-weight: bold;
+}
+pre.rouge .k, pre.rouge .kc, pre.rouge .kd, pre.rouge .kn, pre.rouge .kr, pre.rouge .kv {
+  color: #080;
+  font-weight: bold;
+}
+pre.rouge .kp {
+  color: #038;
+}
+pre.rouge .kt {
+  color: #339;
+}
+pre.rouge .o {
+  color: #333;
+}
+pre.rouge .ow {
+  color: #000;
+  font-weight: bold;
+}
+pre.rouge .nb, pre.rouge .bp {
+  color: #007020;
+}
+pre.rouge .nf, pre.rouge .fm {
+  color: #06B;
+  font-weight: bold;
+}
+pre.rouge .nc {
+  color: #B06;
+  font-weight: bold;
+}
+pre.rouge .nn {
+  color: #0e84b5;
+  font-weight: bold;
+}
+pre.rouge .ne {
+  color: #F00;
+  font-weight: bold;
+}
+pre.rouge .nv, pre.rouge .vm {
+  color: #963;
+}
+pre.rouge .vi {
+  color: #33B;
+}
+pre.rouge .vc {
+  color: #369;
+}
+pre.rouge .vg {
+  color: #d70;
+  font-weight: bold;
+}
+pre.rouge .no {
+  color: #036;
+  font-weight: bold;
+}
+pre.rouge .nl {
+  color: #970;
+  font-weight: bold;
+}
+pre.rouge .ni {
+  color: #800;
+  font-weight: bold;
+}
+pre.rouge .na {
+  color: #00C;
+}
+pre.rouge .nt {
+  color: #070;
+}
+pre.rouge .nd {
+  color: #555;
+  font-weight: bold;
+}
+pre.rouge .s, pre.rouge .sb, pre.rouge .dl, pre.rouge .s2, pre.rouge .sh, pre.rouge .s1 {
+  background-color: #fff0f0;
+}
+pre.rouge .sa {
+  color: #080;
+  font-weight: bold;
+}
+pre.rouge .sc {
+  color: #04D;
+}
+pre.rouge .sd {
+  color: #D42;
+}
+pre.rouge .si {
+  background-color: #eee;
+}
+pre.rouge .se {
+  color: #666;
+  font-weight: bold;
+}
+pre.rouge .sr {
+  color: #000;
+  background-color: #fff0ff;
+}
+pre.rouge .ss {
+  color: #A60;
+}
+pre.rouge .sx {
+  color: #D20;
+}
+pre.rouge .m, pre.rouge .mb, pre.rouge .mx {
+  color: #60E;
+  font-weight: bold;
+}
+pre.rouge .mi, pre.rouge .il {
+  color: #00D;
+  font-weight: bold;
+}
+pre.rouge .mf {
+  color: #60E;
+  font-weight: bold;
+}
+pre.rouge .mh {
+  color: #058;
+  font-weight: bold;
+}
+pre.rouge .mo {
+  color: #40E;
+  font-weight: bold;
+}
+pre.rouge .gh {
+  color: #000080;
+  font-weight: bold;
+}
+pre.rouge .gu {
+  color: #800080;
+  font-weight: bold;
+}
+pre.rouge .gd {
+  color: #A00000;
+}
+pre.rouge .gi {
+  color: #00A000;
+}
+pre.rouge .gr {
+  color: #FF0000;
+}
+pre.rouge .ge {
+  font-style: italic;
+}
+pre.rouge .ges {
+  font-weight: bold;
+  font-style: italic;
+}
+pre.rouge .gs {
+  font-weight: bold;
+}
+pre.rouge .gp {
+  color: #c65d09;
+  font-weight: bold;
+}
+pre.rouge .go {
+  color: #888;
+}
+pre.rouge .gt {
+  color: #04D;
+}
+pre.rouge .err {
+  color: #F00;
+  background-color: #FAA;
+}
