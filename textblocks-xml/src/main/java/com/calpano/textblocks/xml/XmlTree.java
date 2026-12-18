@@ -383,6 +383,14 @@ public final class XmlTree {
         private int current;
         /** One string for each name, however often it is there. */
         private final Map<String, String> names = new HashMap<>();
+        /** The text node that more text is being added to, and that text. */
+        private int joining = -1;
+        private final StringBuilder joined = new StringBuilder();
+
+        private void join() {
+            if (joining >= 0) tree.value[joining] = joined.toString();
+            joining = -1;
+        }
 
         @Override
         public void startDocument(String source) {
@@ -392,6 +400,7 @@ public final class XmlTree {
 
         /** The tree, once {@link XmlReader} is done. */
         public XmlTree tree() {
+            join();
             return tree;
         }
 
@@ -404,6 +413,7 @@ public final class XmlTree {
         }
 
         private int add(int kind, int from, int to, String name, String value) {
+            join();
             return tree.add(kind, current, from, to, shared(name), null, value);
         }
 
@@ -424,6 +434,7 @@ public final class XmlTree {
 
         @Override
         public void startElement(XmlTag tag) {
+            join();
             int n = tree.add(ELEMENT, current, tag.from(), tag.to(), shared(tag.name()), shared(tag.namespace()), null);
             for (int i = 0; i < tag.attributeCount(); i++) {
                 tree.addAttribute(n, shared(tag.attributeName(i)), shared(tag.attributeNamespace(i)), tag.attributeValue(i),
@@ -434,6 +445,7 @@ public final class XmlTree {
 
         @Override
         public void endElement(int from, int to, String name) {
+            join();
             tree.to[current] = Math.max(tree.to[current], to);
             current = tree.parent[current];
         }
@@ -442,9 +454,16 @@ public final class XmlTree {
         public void text(int from, int to, String text) {
             int last = tree.lastChild[current];
             if (last >= 0 && tree.kind[last] == TEXT) {
-                tree.value[last] = tree.value[last] + text;
+                // Joined at the end, so that many pieces cost no more than one long text.
+                if (joining != last) {
+                    joining = last;
+                    joined.setLength(0);
+                    joined.append(tree.value[last]);
+                }
+                joined.append(text);
                 tree.to[last] = Math.max(tree.to[last], to);
             } else {
+                join();
                 add(TEXT, from, to, null, text);
             }
         }
@@ -481,11 +500,20 @@ public final class XmlTree {
     @Override
     public String toString() {
         StringBuilder out = new StringBuilder();
-        for (int n = firstChild[0]; n >= 0; n = following(n, 0)) {
-            int depth = 0;
-            for (int p = parent[n]; p > 0; p = parent[p]) depth++;
-            for (int i = 0; i < depth; i++) out.append("  ");
-            out.append(describe(n)).append('\n');
+        StringBuilder indent = new StringBuilder();
+        int n = firstChild[0];
+        while (n >= 0) {
+            out.append(indent).append(describe(n)).append('\n');
+            if (firstChild[n] >= 0) {
+                indent.append("  ");
+                n = firstChild[n];
+                continue;
+            }
+            while (n > 0 && next[n] < 0) {
+                n = parent[n];
+                if (n > 0) indent.setLength(indent.length() - 2);
+            }
+            n = n > 0 ? next[n] : -1;
         }
         return out.toString();
     }

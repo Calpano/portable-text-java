@@ -20,8 +20,9 @@ import java.util.function.Supplier;
  *   {@code =}, {@value #ELEMENT} for the name of an element, {@value #ATTRIBUTE}, {@value #VALUE} with its quotes,
  *   {@value #ENTITY} for {@code &amp;} and the like, {@value #COMMENT}, {@value #CDATA}, {@value #INSTRUCTION} also for
  *   the declaration, {@value #DOCTYPE}, and {@value #ERROR} for what cannot be read;
- *   <li>an annotation for each element, of the type {@value #ELEMENT} with its {@code name} and {@code namespace}, on
- *   all spans from its start tag to its end tag. So the spans of a {@code rect} in a {@code g} have the keys of both.
+ *   <li>an annotation for each element, of the type {@value #ELEMENT} with its {@code name}, its {@code namespace} and
+ *   the key of the element it is in as {@code parent}, on all spans from its start tag to its end tag that are not in an
+ *   element within it. So each span has the key of one element, however deep: the tree is in the {@code parent}s.
  * </ul>
  * Text and spaces have no decorator. For coloured code, {@link #highlighted} exchanges the decorators for those of
  * textblocks-highlight and drops the annotations.
@@ -55,18 +56,20 @@ public final class XmlToPortableText implements XmlHandler {
         return out;
     }
 
-    private final Supplier<String> keys;
+    private final Supplier<String> keyMaker;
     private String source;
     private int written;
     private final List<Node> spans = new ArrayList<>();
     private final List<ObjectNode> markDefs = new ArrayList<>();
-    /** The keys of the elements that are open; null for one that an entity stands for. */
-    private final List<String> open = new ArrayList<>();
+    /** Per element that is open, whether it has an annotation: not those that an entity stands for. */
+    private final List<Boolean> open = new ArrayList<>();
+    /** The keys of the open elements that have one. */
+    private final List<String> keys = new ArrayList<>();
     private StringBuilder pending = new StringBuilder();
     private List<String> pendingMarks;
 
     private XmlToPortableText(Supplier<String> keys) {
-        this.keys = keys;
+        this.keyMaker = keys;
     }
 
     /** The source as a block, with keys that are unique within it. */
@@ -82,7 +85,7 @@ public final class XmlToPortableText implements XmlHandler {
 
     /** The block, once the reader is done. */
     private Block block() {
-        return Block.of("normal", spans.toArray(new Node[0])).withKey(keys.get()).withMarkDefs(markDefs);
+        return Block.of("normal", spans.toArray(new Node[0])).withKey(keyMaker.get()).withMarkDefs(markDefs);
     }
 
     /**
@@ -134,7 +137,7 @@ public final class XmlToPortableText implements XmlHandler {
         if (to <= from) return;
         List<String> marks = new ArrayList<>();
         if (decorator != null) marks.add(decorator);
-        for (String key : open) if (key != null) marks.add(key);
+        if (!keys.isEmpty()) marks.add(keys.get(keys.size() - 1));
         if (pendingMarks != null && !pendingMarks.equals(marks)) flush();
         pending.append(source, from, to);
         pendingMarks = marks;
@@ -142,7 +145,7 @@ public final class XmlToPortableText implements XmlHandler {
 
     private void flush() {
         if (pending.length() > 0) {
-            spans.add(new Span(keys.get(), pending.toString(), pendingMarks));
+            spans.add(new Span(keyMaker.get(), pending.toString(), pendingMarks));
             pending = new StringBuilder();
         }
         pendingMarks = null;
@@ -159,8 +162,11 @@ public final class XmlToPortableText implements XmlHandler {
         while (at < to) {
             int amp = source.indexOf('&', at);
             if (amp < 0 || amp >= to) break;
-            int semicolon = source.indexOf(';', amp);
-            if (semicolon < 0 || semicolon >= to || semicolon - amp > 40) {
+            // Not far: a text of many & without ; would else be read again and again.
+            int semicolon = amp + 1;
+            int most = Math.min(to, amp + 40);
+            while (semicolon < most && source.charAt(semicolon) != ';') semicolon++;
+            if (semicolon >= most) {
                 at = amp + 1;
                 continue;
             }
@@ -207,16 +213,19 @@ public final class XmlToPortableText implements XmlHandler {
         int to = tag.to();
         if (fromEntity(from, to) || to <= written) {
             write(from, to, ENTITY);
-            open.add(null);
+            open.add(false);
             return;
         }
-        String key = keys.get();
+        String key = this.keys.isEmpty() ? null : this.keys.get(this.keys.size() - 1);
+        String own = keyMaker.get();
         Map<String, Object> fields = new LinkedHashMap<>();
         fields.put("name", tag.name());
         if (tag.namespace() != null) fields.put("namespace", tag.namespace());
-        markDefs.add(new ObjectNode(ELEMENT, key, fields));
+        if (key != null) fields.put("parent", key);
+        markDefs.add(new ObjectNode(ELEMENT, own, fields));
         gap(from);
-        open.add(key);
+        open.add(true);
+        keys.add(own);
         write(from, from + 1, DELIMITER);
         write(from + 1, from + 1 + tag.name().length(), ELEMENT);
         for (int i = 0; i < tag.attributeCount(); i++) {
@@ -239,7 +248,7 @@ public final class XmlToPortableText implements XmlHandler {
         } else {
             write(from, to, ENTITY);
         }
-        open.remove(open.size() - 1);
+        if (open.remove(open.size() - 1)) keys.remove(keys.size() - 1);
     }
 
     @Override

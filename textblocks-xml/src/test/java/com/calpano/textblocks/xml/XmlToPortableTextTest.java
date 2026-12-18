@@ -37,8 +37,12 @@ class XmlToPortableTextTest {
     void tokensAreMarkedAndElementsAnnotated() {
         assertThat(spans("<g id=\"a\"><rect/> x&amp;y</g>")).containsExactly(
                 "<|delimiter,g", "g|element,g", " |g", "id|attribute,g", "=|delimiter,g", "\"a\"|value,g", ">|delimiter,g",
-                "<|delimiter,g,rect", "rect|element,g,rect", "/>|delimiter,g,rect", " x|g", "&amp;|entity,g", "y|g",
+                "<|delimiter,rect", "rect|element,rect", "/>|delimiter,rect", " x|g", "&amp;|entity,g", "y|g",
                 "</|delimiter,g", "g|element,g", ">|delimiter,g").inOrder();
+        Block b = XmlToPortableText.of("<g><rect/></g>");
+        String g = b.markDefsOrNone().get(0).key();
+        assertThat(b.markDefsOrNone().get(1).string("parent")).isEqualTo(g);
+        assertThat(b.markDefsOrNone().get(0).string("parent")).isNull();
     }
 
     @Test

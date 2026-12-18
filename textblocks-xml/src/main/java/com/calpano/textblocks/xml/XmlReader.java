@@ -66,39 +66,47 @@ public final class XmlReader {
         /** Those being read now, against an entity that stands for itself. */
         final List<String> reading = new ArrayList<>();
         int expanded;
-        String[] prefixes = new String[16];
-        String[] namespaces = new String[16];
-        int bound;
+        /** Per prefix, {@code ""} for the default one, the namespaces bound to it, the innermost last. */
+        private final Map<String, List<String>> scopes = new HashMap<>();
+        /** The prefixes in the order they were bound, to undo them. */
+        private final List<String> boundPrefixes = new ArrayList<>();
 
         Context() {
             bind("xml", XmlTag.XML_NAMESPACE);
         }
 
+        /** How many bindings there are; {@link #unbind} goes back to such a number. */
+        int bound() {
+            return boundPrefixes.size();
+        }
+
         void bind(String prefix, String namespace) {
-            if (bound == prefixes.length) {
-                String[] p = new String[bound * 2];
-                String[] n = new String[bound * 2];
-                System.arraycopy(prefixes, 0, p, 0, bound);
-                System.arraycopy(namespaces, 0, n, 0, bound);
-                prefixes = p;
-                namespaces = n;
+            List<String> scope = scopes.get(prefix);
+            if (scope == null) {
+                scope = new ArrayList<>();
+                scopes.put(prefix, scope);
             }
-            prefixes[bound] = prefix;
-            namespaces[bound] = namespace;
-            bound++;
+            scope.add(namespace);
+            boundPrefixes.add(prefix);
+        }
+
+        void unbind(int bound) {
+            while (boundPrefixes.size() > bound) {
+                List<String> scope = scopes.get(boundPrefixes.remove(boundPrefixes.size() - 1));
+                scope.remove(scope.size() - 1);
+            }
         }
 
         /** The namespace of a prefix, {@code ""} for the default one; null where there is none. */
         String namespace(String prefix) {
-            for (int i = bound - 1; i >= 0; i--) {
-                if (prefixes[i].equals(prefix)) return namespaces[i].isEmpty() ? null : namespaces[i];
-            }
-            return null;
+            List<String> scope = scopes.get(prefix);
+            String namespace = scope == null || scope.isEmpty() ? null : scope.get(scope.size() - 1);
+            return namespace == null || namespace.isEmpty() ? null : namespace;
         }
 
         boolean isBound(String prefix) {
-            for (int i = bound - 1; i >= 0; i--) if (prefixes[i].equals(prefix)) return true;
-            return false;
+            List<String> scope = scopes.get(prefix);
+            return scope != null && !scope.isEmpty();
         }
     }
 
@@ -116,6 +124,10 @@ public final class XmlReader {
         /** The elements open, and how many namespaces were bound before each. */
         private final List<String> open = new ArrayList<>();
         private final List<Integer> bound = new ArrayList<>();
+        /** How often each name is open, so that an end tag finds out at once whether it closes anything. */
+        private final Map<String, Integer> openCount = new HashMap<>();
+        /** The names of the attributes of the tag being read, once it has many. */
+        private final Set<String> attributeNames = new HashSet<>();
         private final StringBuilder text = new StringBuilder();
         private int textFrom;
 
@@ -627,15 +639,17 @@ public final class XmlReader {
                 tag.to = fixedTo;
                 for (int k = 0; k < 3 * tag.count; k++) tag.places[k] = k % 3 == 0 ? fixedFrom : fixedTo;
             }
-            int before = c.bound;
+            int before = c.bound();
             namespaces(tag, start);
             h.startElement(tag);
             if (tag.empty) {
                 h.endElement(to(at), to(at), tag.name);
-                c.bound = before;
+                c.unbind(before);
             } else {
                 open.add(tag.name);
                 bound.add(before);
+                Integer count = openCount.get(tag.name);
+                openCount.put(tag.name, count == null ? 1 : count + 1);
             }
         }
 
@@ -652,8 +666,17 @@ public final class XmlReader {
             if (nameEnd == i) return -1;
             String name = xml.substring(i, nameEnd);
             XmlTag tag = c.tag;
-            for (int k = 0; k < tag.count; k++) {
-                if (tag.names[k].equals(name)) problem(i, nameEnd, name + " is there twice");
+            if (tag.count < 16) {
+                for (int k = 0; k < tag.count; k++) {
+                    if (tag.names[k].equals(name)) problem(i, nameEnd, name + " is there twice");
+                }
+            } else {
+                // Many attributes: a set, so that a tag of thousands takes no longer than thousands of tags.
+                if (tag.count == 16) {
+                    attributeNames.clear();
+                    for (int k = 0; k < 16; k++) attributeNames.add(tag.names[k]);
+                }
+                if (!attributeNames.add(name)) problem(i, nameEnd, name + " is there twice");
             }
             int j = skipSpace(nameEnd);
             if (j >= length || xml.charAt(j) != '=') {
@@ -668,12 +691,18 @@ public final class XmlReader {
             int valueEnd;
             int to;
             if (quote == '"' || quote == '\'') {
-                valueEnd = xml.indexOf(quote, j + 1);
-                if (valueEnd < 0) return -1;
+                // Up to the next < at most: a value without its end quote costs no more than the tag it is in.
+                valueEnd = j + 1;
+                while (valueEnd < length && xml.charAt(valueEnd) != quote && xml.charAt(valueEnd) != '<') valueEnd++;
+                if (valueEnd >= length || xml.charAt(valueEnd) != quote) return -1;
                 j++;
                 to = valueEnd + 1;
-                int lt = xml.indexOf('<', j);
-                if (lt >= 0 && lt < valueEnd) problem(lt, lt + 1, "a < in the value of an attribute: write &lt;");
+                for (int lt = j; lt < valueEnd; lt++) {
+                    if (xml.charAt(lt) == '<') {
+                        problem(lt, lt + 1, "a < in the value of an attribute: write &lt;");
+                        break;
+                    }
+                }
             } else {
                 valueEnd = j;
                 while (valueEnd < length && !XmlNames.isSpace(xml.charAt(valueEnd)) && xml.charAt(valueEnd) != '>'
@@ -721,10 +750,11 @@ public final class XmlReader {
             if (i < length && xml.charAt(i) == '>') {
                 end = i + 1;
             } else {
-                int gt = xml.indexOf('>', i);
-                int lt = xml.indexOf('<', i);
-                if (name.isEmpty() || gt < 0 || lt >= 0 && lt < gt) {
-                    at = lt < 0 || lt == start ? (gt < 0 ? length : gt + 1) : lt;
+                // Up to the next < at most, so that many broken end tags take no longer than one.
+                int gt = i;
+                while (gt < length && xml.charAt(gt) != '>' && xml.charAt(gt) != '<') gt++;
+                if (name.isEmpty() || gt >= length || xml.charAt(gt) == '<') {
+                    at = gt;
                     raw(start, at, "an end tag that cannot be read");
                     return;
                 }
@@ -732,7 +762,7 @@ public final class XmlReader {
                 end = gt + 1;
             }
             at = end;
-            int k = open.lastIndexOf(name);
+            int k = openCount.containsKey(name) ? open.lastIndexOf(name) : -1;
             if (k < 0) {
                 raw(start, end, "</" + name + "> closes no element that is open");
                 return;
@@ -747,7 +777,10 @@ public final class XmlReader {
         private void close(int from, int to) {
             int last = open.size() - 1;
             String name = open.remove(last);
-            c.bound = bound.remove(last);
+            c.unbind(bound.remove(last));
+            int count = openCount.get(name);
+            if (count == 1) openCount.remove(name);
+            else openCount.put(name, count - 1);
             h.endElement(from(from), to(to), name);
         }
 
