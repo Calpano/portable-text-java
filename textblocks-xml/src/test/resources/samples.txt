@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE svg [
+<!ENTITY ns_svg "http://www.w3.org/2000/svg">
+<!ENTITY Rect "<rect id='r' width='20'/>">
+]>
+<svg xmlns="&ns_svg;" xmlns:xlink="http://www.w3.org/1999/xlink">
+  <g>&Rect;</g>
+  <use xlink:href="#r" d="M0 0
+L1	1"/>
+  <text xml:space="preserve">a <tspan>b</tspan> &#x1F600;&copy;</text>
+  <!-- c -->
+  <style><![CDATA[rect { fill: red }]]></style>
+</svg>
+---
+<a><b></a></x><c attr=x d>1 < 2 & 3<!-- no end
+---
+﻿<svg:svg xmlns:svg="http://www.w3.org/2000/svg"><svg:rect/></svg:svg>
+---
+<!DOCTYPE a [<!ENTITY x '&y;'><!ENTITY y '&x;'><!ENTITY f SYSTEM "file:///etc/passwd">]><a>&x;&f;</a>
+---
+<?xml-stylesheet href="a.css"?><a b="1" b="2"><![CDATA[x
