@@ -38,6 +38,35 @@ class XmlReaderTest {
     }
 
     @Test
+    void theDoctypeGivesDefaultsForAttributes() {
+        XmlTree t = XmlTree.parse("<!DOCTYPE a [<!ATTLIST a x CDATA 'one' y (p|q) #FIXED ' p ' z ID #IMPLIED>"
+                + "<!ATTLIST a x CDATA 'two'>]><a z='  i  d '/>");
+        int a = t.root();
+        assertThat(t.attribute(a, "x")).isEqualTo("one");
+        assertThat(t.attribute(a, "y")).isEqualTo("p");
+        assertThat(t.attribute(a, "z")).isEqualTo("i d");
+        // What the DOCTYPE gives is not in the tag: it has no width.
+        assertThat(t.attributeFrom(a, 1)).isEqualTo(t.attributeTo(a, 1));
+        assertThat(t.problems()).isEmpty();
+    }
+
+    @Test
+    void aNameInNamespacesHasOneColonAtMost() {
+        assertThat(XmlTree.parse("<a xmlns:a='u'><a:b:c/><d: :e='1'/></a>").problems().stream()
+                .filter(p -> p.message().contains("no name in namespaces")).count()).isEqualTo(3);
+    }
+
+    @Test
+    void parameterEntitiesInDeclarationsAreNotRead() {
+        assertThat(XmlTree.parse("<!DOCTYPE a [<!ELEMENT a %content;>]><a/>").problems()).hasSize(1);
+    }
+
+    @Test
+    void oneRootElementAndOneDoctype() {
+        assertThat(XmlTree.parse("<!DOCTYPE a><a/> <b/>x<!DOCTYPE c>").problems()).hasSize(3);
+    }
+
+    @Test
     void anEmptyElementIsEmptyWhicheverWayItWasWritten() {
         assertThat(tree("<a><b/><b></b></a>")).isEqualTo("<a>\n  <b>\n  <b>\n");
     }

@@ -42,22 +42,42 @@ class JdkOracleTest {
         for (Path folder : FOLDERS) {
             if (!Files.isDirectory(folder)) continue;
             try (Stream<Path> files = Files.walk(folder)) {
-                files.filter(p -> p.toString().endsWith(".svg") || p.toString().endsWith(".xml")).sorted().forEach(out::add);
+                // The files of src/test/resources/cve are CveTest's.
+                files.filter(p -> !p.toString().contains("/cve/"))
+                        .filter(p -> p.toString().endsWith(".svg") || p.toString().endsWith(".xml")).sorted().forEach(out::add);
             }
         }
         return out;
     }
 
-    @Test
-    void readsWhatTheJdkReads() throws Exception {
-        List<Path> files = files();
-        assumeTrue(files.size() > 100, "vector-shapes is not there");
+    /** The JDK's parser, which reads no file and nothing from the net. */
+    static DocumentBuilderFactory factory() throws Exception {
         DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
         factory.setNamespaceAware(true);
         factory.setExpandEntityReferences(true);
         factory.setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false);
         factory.setFeature("http://xml.org/sax/features/external-general-entities", false);
         factory.setFeature("http://xml.org/sax/features/external-parameter-entities", false);
+        return factory;
+    }
+
+    /** The document as the JDK reads it, or null where it does not. */
+    static Document jdk(DocumentBuilderFactory factory, byte[] bytes) {
+        try {
+            DocumentBuilder builder = factory.newDocumentBuilder();
+            builder.setErrorHandler(null);
+            builder.setEntityResolver((publicId, systemId) -> new org.xml.sax.InputSource(new StringReader("")));
+            return builder.parse(new ByteArrayInputStream(bytes));
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    @Test
+    void readsWhatTheJdkReads() throws Exception {
+        List<Path> files = files();
+        assumeTrue(files.size() > 100, "vector-shapes is not there");
+        DocumentBuilderFactory factory = factory();
         int compared = 0;
         List<String> wrong = new ArrayList<>();
         for (Path file : files) {
@@ -65,16 +85,9 @@ class JdkOracleTest {
             String source = XmlBytes.decode(bytes);
             XmlTree tree = XmlTree.parse(source);
             assertWithMessage(file.toString()).that(PortableText.toPlainText(XmlToPortableText.of(source))).isEqualTo(source);
-            Document document;
-            try {
-                DocumentBuilder builder = factory.newDocumentBuilder();
-                builder.setErrorHandler(null);
-                builder.setEntityResolver((publicId, systemId) -> new org.xml.sax.InputSource(new StringReader("")));
-                document = builder.parse(new ByteArrayInputStream(bytes));
-            } catch (Exception e) {
-                // Not well formed, or not for the JDK: then only that nothing is lost counts.
-                continue;
-            }
+            Document document = jdk(factory, bytes);
+            // Not well formed, or not for the JDK: then only that nothing is lost counts.
+            if (document == null) continue;
             compared++;
             String theirs = dump(document.getDocumentElement());
             String ours = tree.root() < 0 ? "" : dump(tree, tree.root());
@@ -84,7 +97,7 @@ class JdkOracleTest {
         assertWithMessage("compared " + compared).that(wrong).isEmpty();
     }
 
-    private static String firstDifference(String a, String b) {
+    static String firstDifference(String a, String b) {
         String[] x = a.split("\n");
         String[] y = b.split("\n");
         for (int i = 0; i < Math.min(x.length, y.length); i++) {
@@ -93,7 +106,7 @@ class JdkOracleTest {
         return "lengths " + x.length + " " + y.length;
     }
 
-    private static String dump(Element e) {
+    static String dump(Element e) {
         StringBuilder out = new StringBuilder();
         dump(e, 0, out);
         return out.toString();
@@ -116,7 +129,7 @@ class JdkOracleTest {
         }
     }
 
-    private static String dump(XmlTree t, int root) {
+    static String dump(XmlTree t, int root) {
         StringBuilder out = new StringBuilder();
         dump(t, root, 0, out);
         return out.toString();

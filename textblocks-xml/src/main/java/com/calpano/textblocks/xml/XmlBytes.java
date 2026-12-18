@@ -60,13 +60,28 @@ public final class XmlBytes {
 
     private static String utf16(byte[] bytes, int from, boolean bigEndian) {
         StringBuilder out = new StringBuilder(bytes.length / 2);
-        for (int i = from; i + 1 < bytes.length; i += 2) {
-            int high = bytes[bigEndian ? i : i + 1] & 0xff;
-            int low = bytes[bigEndian ? i + 1 : i] & 0xff;
-            out.append((char) (high << 8 | low));
+        int count = (bytes.length - from) / 2;
+        for (int k = 0; k < count; k++) {
+            char c = unit(bytes, from + 2 * k, bigEndian);
+            if (c >= 0xd800 && c <= 0xdbff && k + 1 < count) {
+                char next = unit(bytes, from + 2 * k + 2, bigEndian);
+                if (next >= 0xdc00 && next <= 0xdfff) {
+                    out.append(c).append(next);
+                    k++;
+                    continue;
+                }
+            }
+            // Half of a pair on its own is no character.
+            out.append(c >= 0xd800 && c <= 0xdfff ? '\uFFFD' : c);
         }
         if ((bytes.length - from) % 2 != 0) out.append('�');
         return out.toString();
+    }
+
+    private static char unit(byte[] bytes, int i, boolean bigEndian) {
+        int high = bytes[bigEndian ? i : i + 1] & 0xff;
+        int low = bytes[bigEndian ? i + 1 : i] & 0xff;
+        return (char) (high << 8 | low);
     }
 
     private static String utf8(byte[] bytes, int from) {

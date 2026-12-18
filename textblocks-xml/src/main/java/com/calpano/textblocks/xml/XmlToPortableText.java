@@ -228,7 +228,7 @@ public final class XmlToPortableText implements XmlHandler {
         keys.add(own);
         write(from, from + 1, DELIMITER);
         write(from + 1, from + 1 + tag.name().length(), ELEMENT);
-        for (int i = 0; i < tag.attributeCount(); i++) {
+        for (int i = 0; i < tag.specified(); i++) {
             int nameFrom = tag.attributeFrom(i);
             int nameTo = nameFrom + tag.attributeName(i).length();
             int valueFrom = tag.attributeValueFrom(i);

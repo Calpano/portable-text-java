@@ -66,6 +66,14 @@ public final class XmlReader {
         /** Those being read now, against an entity that stands for itself. */
         final List<String> reading = new ArrayList<>();
         int expanded;
+        /** Whether the document has had its root element, and its DOCTYPE. */
+        boolean root;
+        boolean doctype;
+        /** Per element, what its {@code <!ATTLIST>}s declare: name, type and default value (null for none), in threes. */
+        final Map<String, List<String>> attlists = new HashMap<>();
+        /** Where the last search for a character from a place found it: for each of " ' and >. */
+        final int[] searchedFrom = {-1, -1, -1};
+        final int[] found = new int[3];
         /** Per prefix, {@code ""} for the default one, the namespaces bound to it, the innermost last. */
         private final Map<String, List<String>> scopes = new HashMap<>();
         /** The prefixes in the order they were bound, to undo them. */
@@ -186,9 +194,15 @@ public final class XmlReader {
         }
 
         private void flush() {
+            if (fixedFrom < 0 && open.isEmpty() && !isSpace(text)) problem(textFrom, at, "text outside of the root element");
             if (at > textFrom || text.length() > 0) h.text(from(textFrom), to(at), text.toString());
             text.setLength(0);
             textFrom = at;
+        }
+
+        private static boolean isSpace(CharSequence s) {
+            for (int i = 0; i < s.length(); i++) if (!XmlNames.isSpace(s.charAt(i))) return false;
+            return true;
         }
 
         private boolean startsMarkup() {
@@ -318,11 +332,14 @@ public final class XmlReader {
                 }
             }
             String subset = null;
+            // Only one, before the root element: what another one declares counts for nothing.
+            boolean counts = !c.doctype && !c.root && fixedFrom < 0;
+            if (!counts) problem(start, start + 9, c.root ? "a DOCTYPE after the root element" : "a second DOCTYPE");
             if (i < length && xml.charAt(i) == '[') {
                 int end = subsetEnd(i + 1);
                 if (end >= 0) {
                     subset = xml.substring(i + 1, end);
-                    declarations(i + 1, end);
+                    if (counts) declarations(i + 1, end);
                     i = skipSpace(end + 1);
                 } else {
                     i = -1;
@@ -336,6 +353,7 @@ public final class XmlReader {
                 return;
             }
             at = i + 1;
+            c.doctype = true;
             h.doctype(from(start), to(at), name, publicId, systemId, subset);
         }
 
@@ -403,15 +421,68 @@ public final class XmlReader {
                 } else if (xml.startsWith("<!ENTITY", i)) {
                     i = entity(i, to);
                 } else if (xml.charAt(i) == '<') {
+                    if (xml.startsWith("<!ATTLIST", i)) attlist(i + 9, to);
                     while (i < to && xml.charAt(i) != '>') {
                         char q = xml.charAt(i);
                         if (q == '"' || q == '\'') i = Math.max(i, xml.indexOf(q, i + 1));
+                        else if (q == '%' && i + 1 < to && XmlNames.isNameStart(xml.charAt(i + 1))) problem(i, i + 1, "parameter entities are not read");
                         i++;
                     }
                     i++;
                 } else {
                     if (xml.charAt(i) == '%') problem(i, i + 1, "parameter entities are not read");
                     i++;
+                }
+            }
+        }
+
+        /** The attributes that an {@code <!ATTLIST>} declares, from just after its keyword; the first declaration counts. */
+        private void attlist(int i, int to) {
+            i = skipSpace(i);
+            int nameEnd = nameEnd(i);
+            if (nameEnd == i) return;
+            String element = xml.substring(i, nameEnd);
+            List<String> declared = c.attlists.get(element);
+            if (declared == null) {
+                declared = new ArrayList<>();
+                c.attlists.put(element, declared);
+            }
+            i = skipSpace(nameEnd);
+            while (i < to && xml.charAt(i) != '>') {
+                nameEnd = nameEnd(i);
+                if (nameEnd == i) return;
+                String name = xml.substring(i, nameEnd);
+                i = skipSpace(nameEnd);
+                String type;
+                if (i < to && xml.charAt(i) == '(') {
+                    type = "ENUMERATION";
+                } else {
+                    int typeEnd = nameEnd(i);
+                    if (typeEnd == i) return;
+                    type = xml.substring(i, typeEnd);
+                    i = skipSpace(typeEnd);
+                }
+                if (i < to && xml.charAt(i) == '(') {
+                    int close = xml.indexOf(')', i);
+                    if (close < 0 || close >= to) return;
+                    i = skipSpace(close + 1);
+                }
+                String value = null;
+                if (xml.startsWith("#REQUIRED", i) || xml.startsWith("#IMPLIED", i)) {
+                    i = skipSpace(nameEnd(i + 1));
+                } else {
+                    if (xml.startsWith("#FIXED", i)) i = skipSpace(i + 6);
+                    int[] q = quoted(i);
+                    if (q == null || q[1] >= to) return;
+                    value = expanded(xml.substring(q[0] + 1, q[1]), from(q[0]), to(q[1] + 1), true);
+                    i = skipSpace(q[1] + 1);
+                }
+                boolean known = false;
+                for (int d = 0; d < declared.size(); d += 3) known |= declared.get(d).equals(name);
+                if (!known) {
+                    declared.add(name);
+                    declared.add(type);
+                    declared.add(value);
                 }
             }
         }
@@ -634,12 +705,18 @@ public final class XmlReader {
                 }
             }
             tag.to = at;
+            tag.specified = tag.count;
+            defaults(tag, at - (tag.empty ? 2 : 1));
             if (fixedFrom >= 0) {
                 tag.from = fixedFrom;
                 tag.to = fixedTo;
                 for (int k = 0; k < 3 * tag.count; k++) tag.places[k] = k % 3 == 0 ? fixedFrom : fixedTo;
             }
             int before = c.bound();
+            if (fixedFrom < 0 && open.isEmpty()) {
+                if (c.root) problem(start, at, "a second root element");
+                c.root = true;
+            }
             namespaces(tag, start);
             h.startElement(tag);
             if (tag.empty) {
@@ -653,9 +730,24 @@ public final class XmlReader {
             }
         }
 
+        /**
+         * The next {@code ch}, one of " ' and >, from {@code from}, or -1. Remembers what it found, so that many broken
+         * tags in a row do not each search to the end of the file.
+         */
+        private int next(char ch, int from) {
+            if (c != null && fixedFrom < 0) {
+                int k = ch == '"' ? 0 : ch == '\'' ? 1 : 2;
+                if (c.searchedFrom[k] >= 0 && c.searchedFrom[k] <= from && (c.found[k] < 0 || from <= c.found[k])) return c.found[k];
+                c.searchedFrom[k] = from;
+                c.found[k] = xml.indexOf(ch, from);
+                return c.found[k];
+            }
+            return xml.indexOf(ch, from);
+        }
+
         /** A tag that does not end: raw up to the next {@code >}, or to the end. */
         private void broken(int start) {
-            int end = xml.indexOf('>', start);
+            int end = next('>', start);
             at = end < 0 ? length : end + 1;
             raw(start, at, "a tag that does not end");
         }
@@ -691,10 +783,8 @@ public final class XmlReader {
             int valueEnd;
             int to;
             if (quote == '"' || quote == '\'') {
-                // Up to the next < at most: a value without its end quote costs no more than the tag it is in.
-                valueEnd = j + 1;
-                while (valueEnd < length && xml.charAt(valueEnd) != quote && xml.charAt(valueEnd) != '<') valueEnd++;
-                if (valueEnd >= length || xml.charAt(valueEnd) != quote) return -1;
+                valueEnd = next(quote, j + 1);
+                if (valueEnd < 0) return -1;
                 j++;
                 to = valueEnd + 1;
                 for (int lt = j; lt < valueEnd; lt++) {
@@ -715,6 +805,35 @@ public final class XmlReader {
             return to;
         }
 
+        /** Adds the defaults that {@code <!ATTLIST>} declares, and normalizes the values whose type is not CDATA. */
+        private void defaults(XmlTag tag, int end) {
+            List<String> declared = c.attlists.get(tag.name);
+            if (declared == null) return;
+            for (int d = 0; d < declared.size(); d += 3) {
+                String name = declared.get(d);
+                boolean cdata = declared.get(d + 1).equals("CDATA");
+                int k = 0;
+                while (k < tag.specified && !tag.names[k].equals(name)) k++;
+                if (k < tag.specified) {
+                    if (!cdata) tag.values[k] = collapsed(tag.values[k]);
+                } else if (declared.get(d + 2) != null) {
+                    tag.add(name, cdata ? declared.get(d + 2) : collapsed(declared.get(d + 2)), end, end, end);
+                }
+            }
+        }
+
+        /** Without spaces at either end, and one space for those within. */
+        private String collapsed(String value) {
+            StringBuilder out = new StringBuilder();
+            for (int i = 0; i < value.length(); i++) {
+                char ch = value.charAt(i);
+                if (ch != ' ') out.append(ch);
+                else if (out.length() > 0 && out.charAt(out.length() - 1) != ' ') out.append(' ');
+            }
+            if (out.length() > 0 && out.charAt(out.length() - 1) == ' ') out.setLength(out.length() - 1);
+            return out.toString();
+        }
+
         /** Binds what the tag declares, and finds the namespaces of its name and of its attributes. */
         private void namespaces(XmlTag tag, int start) {
             for (int k = 0; k < tag.count; k++) {
@@ -726,6 +845,8 @@ public final class XmlReader {
                     else c.bind(name.substring(6), tag.values[k]);
                 }
             }
+            notQualified(tag.name, start + 1);
+            for (int k = 0; k < tag.specified; k++) notQualified(tag.names[k], tag.places[3 * k]);
             String prefix = XmlNames.prefix(tag.name);
             tag.namespace = c.namespace(prefix == null ? "" : prefix);
             if (prefix != null && !c.isBound(prefix)) problem(start, start + 1 + tag.name.length(), "the prefix " + prefix + " is not declared");
@@ -738,6 +859,15 @@ public final class XmlReader {
                     tag.namespaces[k] = c.namespace(p);
                     if (!c.isBound(p)) problem(tag.places[3 * k], tag.places[3 * k] + name.length(), "the prefix " + p + " is not declared");
                 }
+            }
+        }
+
+        /** A problem where a name has more than one colon, or one at either end. */
+        private void notQualified(String name, int at) {
+            int colon = name.indexOf(':');
+            if (colon < 0) return;
+            if (colon == 0 || colon == name.length() - 1 || name.indexOf(':', colon + 1) >= 0) {
+                problem(at, at + name.length(), name + " is no name in namespaces: one colon at most, and not at its ends");
             }
         }
 

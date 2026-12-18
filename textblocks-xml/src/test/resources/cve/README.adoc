@@ -1,0 +1,58 @@
+= Synthetic files after XML CVEs
+:toc:
+
+[[purpose]]
+
+== Purpose
+
+Each file here is made after the input that triggered one CVE of a parser of XML, an SVG renderer or a library that reads XML.
+None is a copy of an exploit: each has the pattern of markup that the CVE describes, small enough to keep in the repository.
+`CveTest` reads every file and checks what `cves.tsv` expects of it.
+
+[[table]]
+
+== The table
+
+.Columns of cves.tsv
+[cols="1,3",options="header"]
+|===
+|Column |What it holds
+
+|cve
+|The CVE number.
+
+|library
+|The parser, renderer or library the CVE was found in.
+
+|class
+|The kind of attack, such as `xxe-general`, `billion-laughs`, `deep-nesting` or `saml-comment`.
+
+|pattern
+|What in the input triggered it, in one sentence.
+
+|source
+|Where the CVE is described: its page at NVD, or for a few of libexpat its list of changes.
+
+|file
+|The file here that is made after it.
+
+|expect
+|What `CveTest` checks beyond that the file is read in time and loses nothing; see its Javadoc.
+|===
+
+[[made]]
+
+== How they were made
+
+The list was gathered from NVD and from the advisories of the projects in December 2026.
+The files were written by a script from the pattern of each row.
+Where the source gives only "crafted XML", the pattern is the most likely reading of its description.
+Some CVEs are of renderers, such as SSRF through `xlink:href`: a parser that fetches nothing is safe from them, and their files check that it reads such SVG as the JDK does.
+
+[[safe]]
+
+== Why they are safe to keep
+
+They fetch nothing and run nothing when read by a parser that is set up safely.
+External entities point at `file:///etc/passwd` or at hosts under `.invalid`, which never resolve.
+A parser that expands entities without limits would take much memory on the files of the class `billion-laughs`.

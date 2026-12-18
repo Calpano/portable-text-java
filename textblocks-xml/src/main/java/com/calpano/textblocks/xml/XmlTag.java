@@ -18,6 +18,7 @@ public final class XmlTag {
     String namespace;
     boolean empty;
     int count;
+    int specified;
     String[] names = new String[8];
     String[] namespaces = new String[8];
     String[] values = new String[8];
@@ -80,6 +81,14 @@ public final class XmlTag {
         return values[i];
     }
 
+    /**
+     * How many of the attributes are in the tag; those after them are given by an {@code <!ATTLIST>} of the DOCTYPE,
+     * with all their places at the end of the tag.
+     */
+    public int specified() {
+        return specified;
+    }
+
     /** Where the name of attribute {@code i} starts. */
     public int attributeFrom(int i) {
         return places[3 * i];
@@ -119,6 +128,7 @@ public final class XmlTag {
         this.namespace = null;
         this.empty = false;
         this.count = 0;
+        this.specified = 0;
     }
 
     void add(String name, String value, int nameFrom, int valueFrom, int to) {
