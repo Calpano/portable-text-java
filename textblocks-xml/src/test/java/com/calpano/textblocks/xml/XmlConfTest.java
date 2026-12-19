@@ -26,7 +26,7 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
  * <p>Writes a report to {@code target/xmlconf-report.txt}: per kind of test, how many are as expected, and each that
  * is not. Fails where a file that is not well formed has no problem, or where one that is well formed, without external
  * entities and with namespaces, has a problem or is read otherwise, but for the two in {@link #KNOWN}. The others are
- * what the reader leaves out on purpose: external DTDs and entities, XML 1.1, documents without namespaces.
+ * what the reader leaves out on purpose: external DTDs and entities, documents without namespaces.
  */
 class XmlConfTest {
 
@@ -35,11 +35,14 @@ class XmlConfTest {
             // The canonical form has the instructions of the DTD; the tree keeps none of the DTD but its text.
             "ibm-valid-P29-ibm29v01.xml",
             // After a parameter entity, an entity that is not declared is invalid, not broken: still a problem here.
-            "rmt-e3e-13");
+            "rmt-e3e-13",
+            // XML 1.1 with an external DTD that is XML 1.0: broken only with the DTD read.
+            "ibm-1-1-not-wf-P77-ibm77n14.xml");
 
     static final Path XMLCONF = Path.of(System.getProperty("xmlconf", "../../xmlconf"));
 
-    record Case(String id, Path file, String type, String entities, String version, String edition, String namespace, Path output) {}
+    record Case(String id, Path file, String type, String entities, String version, String edition, String namespace, Path output,
+            String recommendation) {}
 
     static List<Case> cases() throws Exception {
         DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
@@ -62,7 +65,7 @@ class XmlConfTest {
             String output = t.getAttribute("OUTPUT");
             out.add(new Case(t.getAttribute("ID"), Path.of(base.resolve(t.getAttribute("URI"))), t.getAttribute("TYPE"),
                     t.getAttribute("ENTITIES"), t.getAttribute("VERSION"), t.getAttribute("EDITION"), t.getAttribute("NAMESPACE"),
-                    output.isEmpty() ? null : Path.of(base.resolve(output))));
+                    output.isEmpty() ? null : Path.of(base.resolve(output)), t.getAttribute("RECOMMENDATION")));
         }
         return out;
     }
@@ -89,7 +92,7 @@ class XmlConfTest {
         Files.writeString(Path.of("target/xmlconf-report.txt"), report);
         System.out.println(report.substring(0, report.indexOf("\n==") < 0 ? report.length() : report.indexOf("\n==")));
         List<String> unexpected = new ArrayList<>();
-        for (String g : new String[] {"not well formed", "well formed"}) {
+        for (String g : new String[] {"not well formed", "well formed", "not well formed, XML 1.1", "well formed, XML 1.1"}) {
             for (String w : wrong.getOrDefault(g, List.of())) if (!KNOWN.contains(w.substring(0, w.indexOf(' ')))) unexpected.add(w);
         }
         org.junit.jupiter.api.Assertions.assertTrue(unexpected.isEmpty(), String.join("\n", unexpected));
@@ -98,11 +101,11 @@ class XmlConfTest {
     /** Which kind of test it is; null for those that test what this reader leaves out on purpose. */
     private static String group(Case c) {
         if (c.type().equals("error")) return null;
-        if (c.version().equals("1.1")) return null;
         if (!c.edition().isEmpty() && !c.edition().contains("5")) return null;
         String entities = c.entities().equals("none") || c.entities().isEmpty() ? "" : " (external " + c.entities() + ")";
         String kind = c.type().equals("not-wf") ? "not well formed" : "well formed";
         if (c.namespace().equals("no")) kind += ", no namespaces";
+        if (c.version().equals("1.1") || c.recommendation().endsWith("1.1")) kind += ", XML 1.1";
         return kind + entities;
     }
 
@@ -153,8 +156,19 @@ class XmlConfTest {
     /** James Clark's canonical form: no comments, no DOCTYPE, attributes in order, end tags always, few escapes. */
     static String canonical(XmlTree t) {
         StringBuilder out = new StringBuilder();
-        for (int n = t.firstChild(0); n >= 0; n = t.next(n)) node(t, n, out);
-        return out.toString();
+        int first = t.firstChild(0);
+        boolean xml11 = first >= 0 && t.kind(first) == XmlTree.DECLARATION && "1.1".equals(t.attribute(first, "version"));
+        // That of XML 1.1 has its declaration, and the control characters as references.
+        if (xml11) out.append("<?xml version=\"1.1\"?>");
+        for (int n = first; n >= 0; n = t.next(n)) node(t, n, out);
+        if (!xml11) return out.toString();
+        StringBuilder escaped = new StringBuilder();
+        for (int i = 0; i < out.length(); i++) {
+            char c = out.charAt(i);
+            if (XmlNames.isRestricted11(c) || c == 0x85 || c == 0x2028) escaped.append("&#").append((int) c).append(';');
+            else escaped.append(c);
+        }
+        return escaped.toString();
     }
 
     private static void node(XmlTree t, int n, StringBuilder out) {

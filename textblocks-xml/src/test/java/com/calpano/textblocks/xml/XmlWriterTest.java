@@ -75,6 +75,16 @@ class XmlWriterTest {
     }
 
     @Test
+    void xml11ControlCharactersAndLineEndsAreWrittenAsReferences() {
+        String xml = "<?xml version='1.1'?><a b='&#1;&#x85;'>&#x7F;&#x2028;x</a>";
+        String written = rewritten(xml);
+        assertThat(written).isEqualTo("<?xml version=\"1.1\"?><a b=\"&#x1;&#x85;\">&#x7F;&#x2028;x</a>");
+        XmlTree again = XmlTree.parse(written);
+        assertThat(again.problems()).isEmpty();
+        assertThat(again.text(again.root())).isEqualTo("\u007F\u2028x");
+    }
+
+    @Test
     void theEventsAreWrittenAsTheTreeIs() {
         String xml = "<?xml version='1.0'?><!DOCTYPE a [<!ENTITY e '<b/>'>]><a x='1'>&e;<c></c><![CDATA[d]]><!--e--></a>";
         XmlWriter w = new XmlWriter();

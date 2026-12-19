@@ -30,3 +30,7 @@ L1	1"/>
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE a [<!ENTITY % p "<!ENTITY e '&#60;b/>'>"> %p; <!ELEMENT a (b|c)*> <!ATTLIST a x (p|q) "p"> <!ELEMENT c ANY d>]>
 <a xmlns:p="u" xmlns:q="u" p:y="1" q:y="2">&e;x]]>y<?a:b c?></a>&#32;
+
+---
+<?xml version="1.1"?>
+<ab="x y" xmlns:p="u"><c xmlns:p=""/>12&#1;</a>

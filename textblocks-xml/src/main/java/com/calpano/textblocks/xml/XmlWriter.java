@@ -22,6 +22,8 @@ public final class XmlWriter implements XmlHandler {
     private final StringBuilder out = new StringBuilder();
     /** Whether a start tag is written up to its attributes, with its > still to come. */
     private boolean open;
+    /** Whether the declaration says XML 1.1: then control characters, NEL and LS are written as references. */
+    private boolean xml11;
 
     /** A writer of events: after them, {@link #toString()} has the XML. */
     public XmlWriter() {}
@@ -123,6 +125,7 @@ public final class XmlWriter implements XmlHandler {
     @Override
     public void declaration(int from, int to, String version, String encoding, String standalone) {
         close();
+        xml11 = "1.1".equals(version);
         out.append("<?xml");
         if (version != null) attribute("version", version);
         if (encoding != null) attribute("encoding", encoding);
@@ -170,8 +173,17 @@ public final class XmlWriter implements XmlHandler {
                 case '>' -> out.append("&gt;");
                 // A \r as it is would be read as a line end.
                 case '\r' -> out.append("&#13;");
-                default -> out.append(c);
+                default -> character(c);
             }
+        }
+    }
+
+    /** A character as it is, or in XML 1.1 as a reference where it must be one or would be read as a line end. */
+    private void character(char c) {
+        if (xml11 && (XmlNames.isRestricted11(c) || c == '\u0085' || c == '\u2028')) {
+            out.append("&#x").append(Integer.toHexString(c).toUpperCase()).append(';');
+        } else {
+            out.append(c);
         }
     }
 
@@ -229,7 +241,7 @@ public final class XmlWriter implements XmlHandler {
                 case '\t' -> out.append("&#9;");
                 case '\n' -> out.append("&#10;");
                 case '\r' -> out.append("&#13;");
-                default -> out.append(c);
+                default -> character(c);
             }
         }
         out.append('"');

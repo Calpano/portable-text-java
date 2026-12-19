@@ -160,6 +160,37 @@ class XmlReaderTest {
     }
 
     @Test
+    void xml11HasMoreLineEndsAndControlCharactersAsReferences() {
+        XmlTree t = XmlTree.parse("<?xml version='1.1'?><a\u0085b='x\u2028y'>1\u00852\r\u00853\u20284&#1;&#x85;</a>");
+        int a = t.root();
+        assertThat(t.problems()).isEmpty();
+        assertThat(t.attribute(a, "b")).isEqualTo("x y");
+        assertThat(t.text(a)).isEqualTo("1\n2\n3\n4\u0001\u0085");
+        assertThat(problems("<?xml version='1.1'?><a>\u0001</a>")).containsExactly("a character that XML 1.1 allows only as a reference, U+0001");
+        assertThat(problems("<?xml version='1.1'?><a>&#0;</a>")).isNotEmpty();
+        // In XML 1.0, NEL is a character like others, and &#1; none.
+        XmlTree ten = XmlTree.parse("<a>1\u00852</a>");
+        assertThat(ten.text(ten.root())).isEqualTo("1\u00852");
+        assertThat(problems("<a>&#1;</a>")).isNotEmpty();
+    }
+
+    @Test
+    void namespaces11UndeclareAPrefix() {
+        String xml = "<a xmlns:p='u'><b xmlns:p=''><p:c/></b><p:d/></a>";
+        assertThat(problems("<?xml version='1.1'?>" + xml)).containsExactly("the prefix p is not declared");
+        // In XML 1.0 the empty declaration is wrong, and the prefix keeps its namespace.
+        assertThat(problems(xml)).hasSize(1);
+        assertThat(problems("<?xml version='1.1'?><a xmlns:xml=''/>")).isNotEmpty();
+        assertThat(problems("<?xml version='1.1'?><a xmlns:xmlns=''/>")).isNotEmpty();
+    }
+
+    @Test
+    void namesEndAtUEFFFF() {
+        assertThat(problems("<a\uDB7F\uDFFF/>")).isEmpty();
+        assertThat(problems("<a\uDB80\uDC00/>")).isNotEmpty();
+    }
+
+    @Test
     void anEmptyElementIsEmptyWhicheverWayItWasWritten() {
         assertThat(tree("<a><b/><b></b></a>")).isEqualTo("<a>\n  <b>\n  <b>\n");
     }

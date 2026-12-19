@@ -97,6 +97,8 @@ public final class XmlReader {
          */
         boolean unread;
         boolean standalone;
+        /** Whether the declaration says {@code version="1.1"}: more line ends, and control characters as references. */
+        boolean xml11;
         /** Those being read now, against an entity that stands for itself. */
         final List<String> reading = new ArrayList<>();
         int expanded;
@@ -146,9 +148,10 @@ public final class XmlReader {
             return namespace == null || namespace.isEmpty() ? null : namespace;
         }
 
+        /** Whether the prefix has a namespace: not where none is declared, or XML 1.1 undeclared it. */
         boolean isBound(String prefix) {
             List<String> scope = scopes.get(prefix);
-            return scope != null && !scope.isEmpty();
+            return scope != null && !scope.isEmpty() && !scope.get(scope.size() - 1).isEmpty();
         }
     }
 
@@ -216,14 +219,21 @@ public final class XmlReader {
                 int start = checked;
                 while (checked < length && allowed(checked) == 0) checked++;
                 int first = xml.charAt(start);
-                problem(start, checked, (checked - start == 1 ? "a character" : "characters") + " that XML does not allow, U+"
+                problem(start, checked, (checked - start == 1 ? "a character" : "characters")
+                        + (c.xml11 && XmlNames.isRestricted11(first) ? " that XML 1.1 allows only as a reference, U+" : " that XML does not allow, U+")
                         + Integer.toHexString(0x10000 | first).substring(1).toUpperCase());
             }
         }
 
         /** How many chars the character at {@code i} has, where XML allows it; else 0. */
+        /** NEL and LS, which XML 1.1 has as line ends. */
+        private boolean isLineEnd11(char ch) {
+            return c.xml11 && (ch == '\u0085' || ch == '\u2028');
+        }
+
         private int allowed(int i) {
             char ch = xml.charAt(i);
+            if (c.xml11 && XmlNames.isRestricted11(ch)) return 0;
             if (ch >= 0x20 && ch < 0xd800 || ch == '\n' || ch == '\t' || ch == '\r' || ch >= 0xe000 && ch <= 0xfffd) return 1;
             if (ch >= 0xd800 && ch <= 0xdbff && i + 1 < length && xml.charAt(i + 1) >= 0xdc00 && xml.charAt(i + 1) <= 0xdfff) return 2;
             return 0;
@@ -243,11 +253,15 @@ public final class XmlReader {
                     reference();
                 } else if (ch == '\r' && fixedFrom < 0) {
                     text.append('\n');
-                    at += at + 1 < length && xml.charAt(at + 1) == '\n' ? 2 : 1;
+                    char next = at + 1 < length ? xml.charAt(at + 1) : 0;
+                    at += next == '\n' || c.xml11 && next == '\u0085' ? 2 : 1;
+                } else if (fixedFrom < 0 && isLineEnd11(ch)) {
+                    text.append('\n');
+                    at++;
                 } else {
                     if (ch == '<') problem(at, at + 1, "a < that starts no tag: write &lt;");
                     int end = at + 1;
-                    while (end < length && "<&\r".indexOf(xml.charAt(end)) < 0) end++;
+                    while (end < length && "<&\r".indexOf(xml.charAt(end)) < 0 && !isLineEnd11(xml.charAt(end))) end++;
                     for (int k = at; k < end; k++) {
                         if (xml.charAt(k) == '>' && k >= 2 && xml.charAt(k - 1) == ']' && xml.charAt(k - 2) == ']') {
                             problem(k - 2, k + 1, "]]> in text: write ]]&gt;");
@@ -347,6 +361,7 @@ public final class XmlReader {
                 }
                 grammar.xmlDeclaration(dataFrom, end);
                 String[] values = pseudoAttributes(data);
+                if (fixedFrom < 0 && "1.1".equals(values[0]) && (start == 0 || start == 1 && xml.charAt(0) == '\uFEFF')) c.xml11 = true;
                 if (fixedFrom < 0 && "yes".equals(values[2])) c.standalone = true;
                 h.declaration(from(start), to(at), values[0], values[1], values[2]);
             } else {
@@ -664,7 +679,7 @@ public final class XmlReader {
         }
 
         /** The value of an entity: references to characters are replaced when it is declared, others when it is used. */
-        private static String characters(String value) {
+        private String characters(String value) {
             if (value.indexOf("&#") < 0) return value;
             StringBuilder out = new StringBuilder();
             int i = 0;
@@ -700,7 +715,7 @@ public final class XmlReader {
         }
 
         /** The character of {@code #65} or {@code #x41}, or -1 where it is none that XML allows. */
-        private static int codePoint(String number) {
+        private int codePoint(String number) {
             boolean hex = number.startsWith("x");
             String digits = hex ? number.substring(1) : number;
             if (digits.isEmpty()) return -1;
@@ -714,7 +729,7 @@ public final class XmlReader {
                 if (d < 0) return -1;
                 value = value * (hex ? 16 : 10) + d;
             }
-            return XmlNames.isChar(value) ? value : -1;
+            return (c.xml11 ? XmlNames.isChar11(value) : XmlNames.isChar(value)) ? value : -1;
         }
 
         private static String predefined(String name) {
@@ -1004,8 +1019,10 @@ public final class XmlReader {
                     c.bind("", value);
                 } else if (name.startsWith("xmlns:")) {
                     String prefix = name.substring(6);
-                    if (value.isEmpty()) problem(from, to, name + " may not be empty");
-                    else if (prefix.equals("xmlns")) problem(from, to, "the prefix xmlns cannot be declared");
+                    if (prefix.equals("xmlns")) problem(from, to, "the prefix xmlns cannot be declared");
+                    else if (prefix.equals("xml") && value.isEmpty()) problem(from, to, "the prefix xml cannot be undeclared");
+                    else if (value.isEmpty() && c.xml11) c.bind(prefix, "");
+                    else if (value.isEmpty()) problem(from, to, name + " may not be empty, but in XML 1.1, where it undeclares the prefix");
                     else if (prefix.equals("xml") != value.equals(XmlTag.XML_NAMESPACE) || value.equals(XmlTag.XMLNS_NAMESPACE)) {
                         problem(from, to, "the prefix xml has its namespace, and no other prefix has it or that of xmlns");
                     } else c.bind(prefix, value);
@@ -1093,8 +1110,9 @@ public final class XmlReader {
 
         // ---- Small things ----
 
+        /** Past spaces; in XML 1.1 NEL and LS as well, as line ends, which are spaces once they are \n. */
         private int skipSpace(int i) {
-            while (i < length && XmlNames.isSpace(xml.charAt(i))) i++;
+            while (i < length && (XmlNames.isSpace(xml.charAt(i)) || isLineEnd11(xml.charAt(i)))) i++;
             return i;
         }
 
@@ -1114,13 +1132,20 @@ public final class XmlReader {
         }
 
         /** Line ends as {@code \n}, as XML has them. */
-        private static String lineEnds(String s) {
-            if (s.indexOf('\r') < 0) return s;
+        /** The line ends of source as {@code \n}: {@code \r\n} and {@code \r}, and in XML 1.1 NEL and LS as well. */
+        private String lineEnds(String s) {
+            boolean more = c.xml11 && (s.indexOf('\u0085') >= 0 || s.indexOf('\u2028') >= 0);
+            if (s.indexOf('\r') < 0 && !more) return s;
             StringBuilder out = new StringBuilder(s.length());
             for (int i = 0; i < s.length(); i++) {
                 char ch = s.charAt(i);
-                if (ch != '\r') out.append(ch);
-                else if (i + 1 >= s.length() || s.charAt(i + 1) != '\n') out.append('\n');
+                if (ch == '\r') {
+                    out.append('\n');
+                    char next = i + 1 < s.length() ? s.charAt(i + 1) : 0;
+                    if (next == '\n' || c.xml11 && next == '\u0085') i++;
+                } else {
+                    out.append(isLineEnd11(ch) ? '\n' : ch);
+                }
             }
             return out.toString();
         }
