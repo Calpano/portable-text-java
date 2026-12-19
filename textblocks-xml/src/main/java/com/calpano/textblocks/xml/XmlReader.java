@@ -22,8 +22,10 @@ import java.util.Set;
  * <p>What it does that files use, SVGs in particular: namespaces; entities declared in the internal subset of the
  * {@code DOCTYPE}, also with elements in them, as some programs write; references to characters; line ends and spaces
  * in attribute values as XML has them; defaults of attributes that an {@code <!ATTLIST>} of the internal subset gives;
- * a problem for each run of characters that XML does not allow. What it does not do: validate, or read an external DTD
- * or entity. Its input is text: {@link XmlBytes} makes text of bytes.
+ * a problem for each run of characters that XML does not allow; parameter entities of the internal subset. It finds
+ * all that makes a document not well formed, with namespaces, as the W3C's conformance suite has it, where no external
+ * entity is needed for that (see {@code XmlConfTest}). What it does not do: validate, or read an external DTD or
+ * entity. Its input is text: {@link XmlBytes} makes text of bytes, and {@link #read(byte[], XmlHandler)} reads them.
  *
  * <p>It runs where J2CL does.
  */
@@ -38,11 +40,34 @@ public final class XmlReader {
 
     /** Reads {@code source} and tells {@code handler} what is there. */
     public static void read(String source, XmlHandler handler) {
+        read(source, handler, new ArrayList<>(), new ArrayList<>());
+    }
+
+    /**
+     * Reads the bytes of a file, as {@link XmlBytes} makes them text, and tells {@code handler} what is there; what is
+     * wrong with the bytes comes as problems after {@link XmlHandler#startDocument}.
+     */
+    public static void read(byte[] bytes, XmlHandler handler) {
+        List<int[]> places = new ArrayList<>();
+        List<String> messages = new ArrayList<>();
+        String source = XmlBytes.decode(bytes, new XmlHandler() {
+            @Override
+            public void problem(int from, int to, String message) {
+                places.add(new int[] {from, to});
+                messages.add(message);
+            }
+        });
+        read(source, handler, places, messages);
+    }
+
+    private static void read(String source, XmlHandler handler, List<int[]> places, List<String> messages) {
         handler.startDocument(source);
+        for (int i = 0; i < places.size(); i++) handler.problem(places.get(i)[0], places.get(i)[1], messages.get(i));
         Reader reader = new Reader(source, handler, new Context(), -1, -1);
         // A byte order mark is no part of the document.
         if (source.startsWith("﻿")) reader.at = 1;
         reader.run();
+        if (!reader.c.root) handler.problem(source.length(), source.length(), "no root element");
         handler.endDocument();
     }
 
@@ -64,6 +89,14 @@ public final class XmlReader {
         final Map<String, String> entities = new HashMap<>();
         /** Entities that are declared, but in another file. */
         final Set<String> external = new HashSet<>();
+        /** What the parameter entities of the internal subset stand for. */
+        final Map<String, String> parameters = new HashMap<>();
+        /**
+         * Whether a parameter entity was not read, so that the declarations after it count for nothing, as XML has it:
+         * the entity might have declared them first. Not where the document is standalone.
+         */
+        boolean unread;
+        boolean standalone;
         /** Those being read now, against an entity that stands for itself. */
         final List<String> reading = new ArrayList<>();
         int expanded;
@@ -125,7 +158,7 @@ public final class XmlReader {
         private final String xml;
         private final int length;
         private final XmlHandler h;
-        private final Context c;
+        final Context c;
         /** Where all that this reader finds is, when it reads what an entity stands for; else -1. */
         private final int fixedFrom;
         private final int fixedTo;
@@ -139,6 +172,7 @@ public final class XmlReader {
         private final Set<String> attributeNames = new HashSet<>();
         private final StringBuilder text = new StringBuilder();
         private int textFrom;
+        private final XmlGrammar grammar;
 
         Reader(String xml, XmlHandler h, Context c, int fixedFrom, int fixedTo) {
             this.xml = xml;
@@ -147,6 +181,7 @@ public final class XmlReader {
             this.c = c;
             this.fixedFrom = fixedFrom;
             this.fixedTo = fixedTo;
+            this.grammar = new XmlGrammar(xml, this::problem);
         }
 
         /** Where a place in this text is in the source. */
@@ -206,13 +241,18 @@ public final class XmlReader {
                     textFrom = at;
                 } else if (ch == '&') {
                     reference();
-                } else if (ch == '\r') {
+                } else if (ch == '\r' && fixedFrom < 0) {
                     text.append('\n');
                     at += at + 1 < length && xml.charAt(at + 1) == '\n' ? 2 : 1;
                 } else {
                     if (ch == '<') problem(at, at + 1, "a < that starts no tag: write &lt;");
                     int end = at + 1;
                     while (end < length && "<&\r".indexOf(xml.charAt(end)) < 0) end++;
+                    for (int k = at; k < end; k++) {
+                        if (xml.charAt(k) == '>' && k >= 2 && xml.charAt(k - 1) == ']' && xml.charAt(k - 2) == ']') {
+                            problem(k - 2, k + 1, "]]> in text: write ]]&gt;");
+                        }
+                    }
                     text.append(xml, at, end);
                     at = end;
                 }
@@ -252,7 +292,7 @@ public final class XmlReader {
                     return;
                 }
                 String comment = xml.substring(at + 4, end);
-                if (comment.contains("--")) problem(at, end + 3, "-- in a comment");
+                if (comment.contains("--") || comment.endsWith("-")) problem(at, end + 3, "-- in a comment");
                 h.comment(from(at), to(end + 3), lineEnds(comment));
                 at = end + 3;
             } else if (xml.startsWith("<![CDATA[", at)) {
@@ -262,6 +302,7 @@ public final class XmlReader {
                     at = length;
                     return;
                 }
+                if (fixedFrom < 0 && open.isEmpty()) problem(at, end + 3, "CDATA outside of the root element");
                 h.cdata(from(at), to(end + 3), lineEnds(xml.substring(at + 9, end)));
                 at = end + 3;
             } else if (xml.regionMatches(true, at, "<!DOCTYPE", 0, 9)) {
@@ -296,15 +337,21 @@ public final class XmlReader {
                 raw(start, at, "an instruction without a name");
                 return;
             }
-            String data = trimmed(xml.substring(targetEnd, end));
+            // Only the spaces after the target go: those at the end are the instruction's.
+            int dataFrom = targetEnd;
+            while (dataFrom < end && XmlNames.isSpace(xml.charAt(dataFrom))) dataFrom++;
+            String data = lineEnds(xml.substring(dataFrom, end));
             if (target.equals("xml")) {
                 if (start > 0 && !(start == 1 && xml.charAt(0) == '﻿') || fixedFrom >= 0) {
                     problem(start, at, "the declaration is only allowed at the very start");
                 }
+                grammar.xmlDeclaration(dataFrom, end);
                 String[] values = pseudoAttributes(data);
+                if (fixedFrom < 0 && "yes".equals(values[2])) c.standalone = true;
                 h.declaration(from(start), to(at), values[0], values[1], values[2]);
             } else {
                 if (target.equalsIgnoreCase("xml")) problem(start, at, "names that start with xml are reserved");
+                if (target.indexOf(':') >= 0) problem(start, at, "a colon in the name of an instruction, which namespaces do not allow");
                 h.instruction(from(start), to(at), target, lineEnds(data));
             }
         }
@@ -342,7 +389,25 @@ public final class XmlReader {
             int i = skipSpace(at + 9);
             int nameEnd = nameEnd(i);
             String name = xml.substring(i, nameEnd);
-            i = skipSpace(nameEnd);
+            if (nameEnd == i) problem(i, i + 1, "the DOCTYPE needs a name");
+            int idFrom = skipSpace(nameEnd);
+            if ((xml.startsWith("PUBLIC", idFrom) || xml.startsWith("SYSTEM", idFrom)) && idFrom == nameEnd) {
+                problem(idFrom, idFrom + 1, "a space is needed before " + xml.substring(idFrom, idFrom + 6));
+            }
+            if (xml.startsWith("PUBLIC", idFrom) || xml.startsWith("SYSTEM", idFrom)) {
+                int idTo = idFrom;
+                while (idTo < length && xml.charAt(idTo) != '[' && xml.charAt(idTo) != '>') {
+                    char q = xml.charAt(idTo);
+                    if (q == '"' || q == '\'') {
+                        int close = xml.indexOf(q, idTo + 1);
+                        if (close < 0) break;
+                        idTo = close;
+                    }
+                    idTo++;
+                }
+                grammar.doctypeId(idFrom, idTo);
+            }
+            i = idFrom;
             String publicId = null;
             String systemId = null;
             if (xml.startsWith("PUBLIC", i)) {
@@ -447,25 +512,68 @@ public final class XmlReader {
             int i = from;
             while (i < to) {
                 if (xml.startsWith("<!--", i)) {
-                    i = Math.max(i + 1, xml.indexOf("-->", i + 4) + 3);
-                } else if (xml.startsWith("<?", i)) {
-                    i = Math.max(i + 1, xml.indexOf("?>", i + 2) + 2);
-                } else if (xml.startsWith("<!ENTITY", i)) {
-                    i = entity(i, to);
-                } else if (xml.charAt(i) == '<') {
-                    if (xml.startsWith("<!ATTLIST", i)) attlist(i + 9, to);
-                    while (i < to && xml.charAt(i) != '>') {
-                        char q = xml.charAt(i);
-                        if (q == '"' || q == '\'') i = Math.max(i, xml.indexOf(q, i + 1));
-                        else if (q == '%' && i + 1 < to && XmlNames.isNameStart(xml.charAt(i + 1))) problem(i, i + 1, "parameter entities are not read");
-                        i++;
+                    int end = xml.indexOf("-->", i + 4);
+                    if (end >= 0 && end < to) {
+                        String comment = xml.substring(i + 4, end);
+                        if (comment.contains("--") || comment.endsWith("-")) problem(i, end + 3, "-- in a comment");
                     }
+                    i = Math.max(i + 1, end + 3);
+                } else if (xml.startsWith("<?", i)) {
+                    int end = xml.indexOf("?>", i + 2);
+                    int targetEnd = nameEnd(i + 2);
+                    String target = xml.substring(i + 2, targetEnd);
+                    if (target.isEmpty() || end >= 0 && targetEnd < end && !XmlNames.isSpace(xml.charAt(targetEnd))) {
+                        problem(i, i + 2, "an instruction without a name");
+                    } else if (target.equalsIgnoreCase("xml")) {
+                        problem(i, i + 2 + target.length(), "names that start with xml are reserved");
+                    } else if (target.indexOf(':') >= 0) {
+                        problem(i, i + 2 + target.length(), "a colon in the name of an instruction, which namespaces do not allow");
+                    }
+                    i = Math.max(i + 1, end + 2);
+                } else if (xml.startsWith("<!", i)) {
+                    int end = grammar.declaration(i, to);
+                    if (xml.startsWith("<!ENTITY", i)) entity(i, to);
+                    else if (xml.startsWith("<!ATTLIST", i) && counts()) attlist(i + 9, to);
+                    i = Math.max(i + 1, end);
+                } else if (xml.charAt(i) == '%') {
+                    i = parameterReference(i, to);
+                } else if (XmlNames.isSpace(xml.charAt(i))) {
                     i++;
                 } else {
-                    if (xml.charAt(i) == '%') problem(i, i + 1, "parameter entities are not read");
-                    i++;
+                    int end = i + 1;
+                    while (end < to && xml.charAt(end) != '<' && xml.charAt(end) != '%') end++;
+                    problem(i, end, "only declarations here");
+                    i = end;
                 }
             }
+        }
+
+        /** Whether what is declared now counts. */
+        private boolean counts() {
+            return !c.unread || c.standalone;
+        }
+
+        /** {@code %name;} between declarations: what it stands for is read as declarations. Where it ends. */
+        private int parameterReference(int i, int to) {
+            int nameEnd = nameEnd(i + 1);
+            if (nameEnd == i + 1 || nameEnd >= to || xml.charAt(nameEnd) != ';') {
+                problem(i, i + 1, "a % that starts no reference to a parameter entity");
+                return i + 1;
+            }
+            String name = xml.substring(i + 1, nameEnd);
+            String value = c.parameters.get(name);
+            String key = "%" + name;
+            if (value == null || c.reading.contains(key) || c.reading.size() >= DEEPEST || c.expanded + value.length() > MOST_EXPANDED) {
+                problem(i, nameEnd + 1, value == null ? "%" + name + "; is not read: it is in a file of its own, or not declared"
+                        : "%" + name + "; is not read: it stands for itself, or for too much");
+                c.unread = true;
+                return nameEnd + 1;
+            }
+            c.reading.add(key);
+            c.expanded += value.length();
+            new Reader(value, h, c, from(i), to(nameEnd + 1)).declarations(0, value.length());
+            c.reading.remove(c.reading.size() - 1);
+            return nameEnd + 1;
         }
 
         /** The attributes that an {@code <!ATTLIST>} declares, from just after its keyword; the first declaration counts. */
@@ -532,11 +640,18 @@ public final class XmlReader {
             int[] q = quoted(i);
             if (q != null) {
                 end = q[1] + 1;
-                if (!parameter && !name.isEmpty() && !c.entities.containsKey(name) && !c.external.contains(name)) {
-                    c.entities.put(name, characters(xml.substring(q[0] + 1, q[1])));
+                String literal = xml.substring(q[0] + 1, q[1]);
+                // Its line ends are those of the source; those that references to characters make stay as they are.
+                String value = characters(lineEnds(literal));
+                if (!counts()) {
+                    // As if it were not declared.
+                } else if (parameter) {
+                    if (!name.isEmpty() && !c.parameters.containsKey(name)) c.parameters.put(name, value);
+                } else if (!name.isEmpty() && !c.entities.containsKey(name) && !c.external.contains(name)) {
+                    c.entities.put(name, value);
                 }
             } else if (xml.startsWith("SYSTEM", i) || xml.startsWith("PUBLIC", i)) {
-                if (!parameter && !name.isEmpty() && !c.entities.containsKey(name)) c.external.add(name);
+                if (!parameter && counts() && !name.isEmpty() && !c.entities.containsKey(name)) c.external.add(name);
             } else {
                 problem(start, i, "an entity declaration that cannot be read");
             }
@@ -576,8 +691,7 @@ public final class XmlReader {
                 boolean hex = j < s.length() && s.charAt(j) == 'x';
                 if (hex) j++;
                 int digits = j;
-                while (j < s.length() && j - digits < 8
-                        && (s.charAt(j) >= '0' && s.charAt(j) <= '9' || hex && "abcdefABCDEF".indexOf(s.charAt(j)) >= 0)) j++;
+                while (j < s.length() && (s.charAt(j) >= '0' && s.charAt(j) <= '9' || hex && "abcdefABCDEF".indexOf(s.charAt(j)) >= 0)) j++;
                 return j > digits && j < s.length() && s.charAt(j) == ';' ? j + 1 : -1;
             }
             if (j >= s.length() || !XmlNames.isNameStart(s.charAt(j))) return -1;
@@ -589,7 +703,11 @@ public final class XmlReader {
         private static int codePoint(String number) {
             boolean hex = number.startsWith("x");
             String digits = hex ? number.substring(1) : number;
-            if (digits.isEmpty() || digits.length() > 7) return -1;
+            if (digits.isEmpty()) return -1;
+            int zeros = 0;
+            while (zeros < digits.length() - 1 && digits.charAt(zeros) == '0') zeros++;
+            digits = digits.substring(zeros);
+            if (digits.length() > 7) return -1;
             int value = 0;
             for (int i = 0; i < digits.length(); i++) {
                 int d = Character.digit(digits.charAt(i), hex ? 16 : 10);
@@ -613,6 +731,7 @@ public final class XmlReader {
         /** A reference in text, at {@code at}. */
         private void reference() {
             int end = referenceEnd(xml, at);
+            if (fixedFrom < 0 && open.isEmpty() && end > 0) problem(at, end, "a reference outside of the root element");
             if (end < 0) {
                 problem(at, at + 1, "& that starts no reference: write &amp;");
                 text.append('&');
@@ -620,10 +739,17 @@ public final class XmlReader {
                 return;
             }
             String name = xml.substring(at + 1, end - 1);
-            String replacement = replacement(name, at, end, false);
+            String declared = name.startsWith("#") || predefined(name) != null ? null : c.entities.get(name);
+            // What has markup or references in it is read as the document is, so that &lt; in it stays text.
+            boolean markup = declared != null && (declared.indexOf('<') >= 0 || declared.indexOf('&') >= 0);
+            String replacement = markup ? declared : replacement(name, at, end, false);
+            if (markup && (c.reading.contains(name) || c.reading.size() >= DEEPEST || c.expanded + declared.length() > MOST_EXPANDED)) {
+                problem(at, end, "&" + name + "; is not read: it stands for itself, or for too much");
+                replacement = null;
+            }
             if (replacement == null) {
                 text.append(xml, at, end);
-            } else if (name.startsWith("#") || predefined(name) != null || replacement.indexOf('<') < 0) {
+            } else if (!markup) {
                 text.append(replacement);
             } else {
                 // Elements in an entity are read where it is used.
@@ -689,15 +815,13 @@ public final class XmlReader {
                     String name = value.substring(i + 1, end - 1);
                     String replacement = replacement(name, from, to, attribute);
                     if (replacement == null) out.append(value, i, end);
-                    else if (attribute && !name.startsWith("#") && predefined(name) == null && replacement.indexOf('<') >= 0) problem(from, to, "a < in the value of an attribute");
+                    else if (attribute && !name.startsWith("#") && predefined(name) == null && c.entities.get(name).indexOf('<') >= 0) problem(from, to, "a < in the value of an attribute");
                     if (replacement != null) out.append(replacement);
                     i = end;
                 } else {
                     if (ch == '&') problem(from, to, "& that starts no reference: write &amp;");
-                    // A line end of two characters is one space.
-                    if (!(attribute && ch == '\r' && i + 1 < value.length() && value.charAt(i + 1) == '\n')) {
-                        out.append(attribute && (ch == '\n' || ch == '\t' || ch == '\r') ? ' ' : ch);
-                    }
+                    // Line ends are \n by now, where the source has them; each one that a reference made is a space as well.
+                    out.append(attribute && (ch == '\n' || ch == '\t' || ch == '\r') ? ' ' : ch);
                     i++;
                 }
             }
@@ -834,7 +958,7 @@ public final class XmlReader {
                 problem(j, valueEnd, "a value without quotes");
                 to = valueEnd;
             }
-            tag.add(name, expanded(xml.substring(j, valueEnd), from(i), to(to), true), i, valueFrom, to);
+            tag.add(name, expanded(fixedFrom >= 0 ? xml.substring(j, valueEnd) : lineEnds(xml.substring(j, valueEnd)), from(i), to(to), true), i, valueFrom, to);
             return to;
         }
 
@@ -871,11 +995,20 @@ public final class XmlReader {
         private void namespaces(XmlTag tag, int start) {
             for (int k = 0; k < tag.count; k++) {
                 String name = tag.names[k];
+                String value = tag.values[k];
+                int from = tag.places[3 * k];
+                int to = tag.places[3 * k + 2];
+                boolean reserved = value.equals(XmlTag.XML_NAMESPACE) || value.equals(XmlTag.XMLNS_NAMESPACE);
                 if (name.equals("xmlns")) {
-                    c.bind("", tag.values[k]);
+                    if (reserved) problem(from, to, "the namespace of xml or of xmlns cannot be the default one");
+                    c.bind("", value);
                 } else if (name.startsWith("xmlns:")) {
-                    if (tag.values[k].isEmpty()) problem(tag.places[3 * k], tag.places[3 * k + 2], name + " may not be empty");
-                    else c.bind(name.substring(6), tag.values[k]);
+                    String prefix = name.substring(6);
+                    if (value.isEmpty()) problem(from, to, name + " may not be empty");
+                    else if (prefix.equals("xmlns")) problem(from, to, "the prefix xmlns cannot be declared");
+                    else if (prefix.equals("xml") != value.equals(XmlTag.XML_NAMESPACE) || value.equals(XmlTag.XMLNS_NAMESPACE)) {
+                        problem(from, to, "the prefix xml has its namespace, and no other prefix has it or that of xmlns");
+                    } else c.bind(prefix, value);
                 }
             }
             notQualified(tag.name, start + 1);
@@ -891,6 +1024,17 @@ public final class XmlReader {
                 } else if (p != null) {
                     tag.namespaces[k] = c.namespace(p);
                     if (!c.isBound(p)) problem(tag.places[3 * k], tag.places[3 * k] + name.length(), "the prefix " + p + " is not declared");
+                }
+            }
+            // The same attribute twice by two prefixes of one namespace.
+            if (tag.count > 1) {
+                attributeNames.clear();
+                for (int k = 0; k < tag.count; k++) {
+                    String ns = tag.namespaces[k];
+                    if (ns == null || ns.equals(XmlTag.XMLNS_NAMESPACE)) continue;
+                    if (!attributeNames.add(ns + "}" + XmlNames.localName(tag.names[k]))) {
+                        problem(tag.places[3 * k], tag.places[3 * k + 2], tag.names[k] + " is there twice, by another prefix of its namespace");
+                    }
                 }
             }
         }

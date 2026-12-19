@@ -25,3 +25,8 @@ L1	1"/>
 <svg xml:base="http://x.example/art/" xmlns="http://www.w3.org/2000/svg">
 <g xml:base="icons/"><title>ab é &amp; 😀</title><!--x--y--><![CDATA[c]]>d]]>e</g>
 <text>t <tspan>u</tspan></text></svg>
+
+---
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE a [<!ENTITY % p "<!ENTITY e '&#60;b/>'>"> %p; <!ELEMENT a (b|c)*> <!ATTLIST a x (p|q) "p"> <!ELEMENT c ANY d>]>
+<a xmlns:p="u" xmlns:q="u" p:y="1" q:y="2">&e;x]]>y<?a:b c?></a>&#32;

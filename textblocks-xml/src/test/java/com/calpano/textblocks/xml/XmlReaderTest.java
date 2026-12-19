@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static com.google.common.truth.Truth.assertThat;
+import static com.google.common.truth.Truth.assertWithMessage;
 
 /** What the reader makes of a file, seen in the tree: also of broken files, which lose nothing. */
 class XmlReaderTest {
@@ -99,6 +100,63 @@ class XmlReaderTest {
         assertThat(t.attribute(t.root(), "b")).isEqualTo("<x><");
         assertThat(t.problems()).isEmpty();
         assertThat(XmlTree.parse("<!DOCTYPE a [<!ENTITY e '&#60;'>]><a b='&e;'/>").problems()).hasSize(1);
+    }
+
+    @Test
+    void theDeclarationsOfTheDoctypeAreCheckedAsXmlHasThem() {
+        assertThat(problems("<!DOCTYPE a [<!ELEMENT a (b|c)*><!ELEMENT b (#PCDATA|c)*><!ELEMENT c EMPTY>"
+                + "<!ATTLIST a x (p|q) 'p' y NOTATION (n) #IMPLIED z CDATA #FIXED 'v'><!NOTATION n PUBLIC 'pub'>"
+                + "<!ENTITY e SYSTEM 'e.xml' NDATA n><!ENTITY % p 'x'><?pi data?><!-- c -->]><a/>")).isEmpty();
+        for (String wrong : new String[] {"<!ELEMENT a (b,c|d)>", "<!ELEMENT a (#PCDATA)+>", "<!ELEMENT a (b *)>",
+                "<!ELEMENT a CDATA>", "<!ATTLIST a x NUMBER #IMPLIED>", "<!ATTLIST a x CDATA>", "<!ENTITY e PUBLIC 'p'>",
+                "<!ENTITY e \"a&b\">", "<!NOTATION n SYSTEM>", "<!DUNNO>", "<![INCLUDE[ ]]>", "<a/>", "<?xml version='1.0'?>",
+                "<!ENTITY a:b 'x'>", "<!-- a - -- b -->", "<!ENTITY e PUBLIC '[x]' 's'>"}) {
+            assertWithMessage(wrong).that(problems("<!DOCTYPE a [" + wrong + "]><a/>")).isNotEmpty();
+        }
+    }
+
+    @Test
+    void theXmlDeclarationIsCheckedAsXmlHasIt() {
+        assertThat(problems("<?xml version='1.0' encoding='UTF-8' standalone='yes'?><a/>")).isEmpty();
+        for (String wrong : new String[] {"encoding='UTF-8'", "version='1.0' standalone='yes' encoding='UTF-8'", "version='2.0'",
+                "version='1.0\"", "version='1.0' standalone='YES'", "version='1.0'encoding='UTF-8'", "version='1.0' x='y'",
+                "version='1.0' encoding=' UTF-8'"}) {
+            assertWithMessage(wrong).that(problems("<?xml " + wrong + "?><a/>")).isNotEmpty();
+        }
+    }
+
+    @Test
+    void whatTheContentMayNotHave() {
+        assertThat(problems("<a>x]]>y</a>")).isNotEmpty();
+        assertThat(problems("<a/>&#32;")).isNotEmpty();
+        assertThat(problems("<![CDATA[x]]><a/>")).isNotEmpty();
+        assertThat(problems("<!-- only a comment -->")).containsExactly("no root element");
+        assertThat(problems("<a><!-- ends with - ---></a>")).isNotEmpty();
+    }
+
+    @Test
+    void namespacesOfXmlAndXmlnsAreTheirsAlone() {
+        assertThat(problems("<a xmlns:xml='http://www.w3.org/XML/1998/namespace'/>")).isEmpty();
+        for (String wrong : new String[] {"xmlns:xml='u'", "xmlns:y='http://www.w3.org/XML/1998/namespace'", "xmlns:xmlns='u'",
+                "xmlns:y='http://www.w3.org/2000/xmlns/'", "xmlns='http://www.w3.org/XML/1998/namespace'",
+                "xmlns:p='u' xmlns:q='u' p:x='1' q:x='2'"}) {
+            assertWithMessage(wrong).that(problems("<a " + wrong + "/>")).isNotEmpty();
+        }
+    }
+
+    @Test
+    void wrongBytesAndEncodingsAreProblems() {
+        assertThat(XmlTree.parse(new byte[] {'<', 'a', '>', (byte) 0xed, (byte) 0xa0, (byte) 0x80, '<', '/', 'a', '>'}).problems())
+                .hasSize(1);
+        byte[] bom = {(byte) 0xef, (byte) 0xbb, (byte) 0xbf};
+        byte[] latin = "<?xml version='1.0' encoding='iso-8859-1'?><a/>".getBytes(java.nio.charset.StandardCharsets.US_ASCII);
+        byte[] both = new byte[bom.length + latin.length];
+        System.arraycopy(bom, 0, both, 0, bom.length);
+        System.arraycopy(latin, 0, both, bom.length, latin.length);
+        assertThat(XmlTree.parse(both).problems()).hasSize(1);
+        assertThat(XmlTree.parse(latin).problems()).isEmpty();
+        assertThat(XmlTree.parse("<?xml version='1.0' encoding='UTF-16'?><a/>".getBytes(java.nio.charset.StandardCharsets.US_ASCII)).problems())
+                .hasSize(1);
     }
 
     @Test

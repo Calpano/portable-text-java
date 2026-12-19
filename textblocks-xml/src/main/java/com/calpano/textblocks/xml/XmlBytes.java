@@ -3,7 +3,8 @@ package com.calpano.textblocks.xml;
 /**
  * Makes text of the bytes of an XML file, as XML says how: a byte order mark, else the bytes of {@code <?xml}, else
  * the encoding in the declaration, else UTF-8. Knows UTF-8, UTF-16, ISO-8859-1, US-ASCII, windows-1252 and windows-1251, which
- * are those that files have; others are read as UTF-8. Bytes that are wrong become U+FFFD: nothing fails.
+ * are those that files have; others are read as UTF-8. Bytes that are wrong become U+FFFD: nothing fails, and
+ * {@link #decode(byte[], XmlHandler)} says where, and where the byte order mark and the declaration disagree.
  * Without {@code java.nio.charset}, which J2CL lacks.
  */
 public final class XmlBytes {
@@ -13,30 +14,73 @@ public final class XmlBytes {
     /** windows-1251 from 0x80 to 0xff, for Cyrillic. */
     private static final String WINDOWS_1251 = "\u0402\u0403\u201a\u0453\u201e\u2026\u2020\u2021\u20ac\u2030\u0409\u2039\u040a\u040c\u040b\u040f\u0452\u2018\u2019\u201c\u201d\u2022\u2013\u2014\ufffd\u2122\u0459\u203a\u045a\u045c\u045b\u045f\u00a0\u040e\u045e\u0408\u00a4\u0490\u00a6\u00a7\u0401\u00a9\u0404\u00ab\u00ac\u00ad\u00ae\u0407\u00b0\u00b1\u0406\u0456\u0491\u00b5\u00b6\u00b7\u0451\u2116\u0454\u00bb\u0458\u0405\u0455\u0457\u0410\u0411\u0412\u0413\u0414\u0415\u0416\u0417\u0418\u0419\u041a\u041b\u041c\u041d\u041e\u041f\u0420\u0421\u0422\u0423\u0424\u0425\u0426\u0427\u0428\u0429\u042a\u042b\u042c\u042d\u042e\u042f\u0430\u0431\u0432\u0433\u0434\u0435\u0436\u0437\u0438\u0439\u043a\u043b\u043c\u043d\u043e\u043f\u0440\u0441\u0442\u0443\u0444\u0445\u0446\u0447\u0448\u0449\u044a\u044b\u044c\u044d\u044e\u044f";
 
-    private XmlBytes() {}
+    private final XmlHandler problems;
+    private final StringBuilder out;
+
+    private XmlBytes(XmlHandler problems, int length) {
+        this.problems = problems;
+        this.out = new StringBuilder(length);
+    }
 
     /** The text of the bytes, without a byte order mark. */
     public static String decode(byte[] bytes) {
-        int n = bytes.length;
-        if (n >= 3 && (bytes[0] & 0xff) == 0xef && (bytes[1] & 0xff) == 0xbb && (bytes[2] & 0xff) == 0xbf) return utf8(bytes, 3);
-        if (n >= 2 && (bytes[0] & 0xff) == 0xfe && (bytes[1] & 0xff) == 0xff) return utf16(bytes, 2, true);
-        if (n >= 2 && (bytes[0] & 0xff) == 0xff && (bytes[1] & 0xff) == 0xfe) return utf16(bytes, 2, false);
-        if (n >= 4 && bytes[0] == 0 && bytes[1] == '<' && bytes[2] == 0 && bytes[3] == '?') return utf16(bytes, 0, true);
-        if (n >= 4 && bytes[0] == '<' && bytes[1] == 0 && bytes[2] == '?' && bytes[3] == 0) return utf16(bytes, 0, false);
-        String encoding = declared(bytes);
-        if (encoding.equals("iso-8859-1") || encoding.equals("latin1") || encoding.equals("iso_8859-1") || encoding.equals("us-ascii")
-                || encoding.equals("ascii")) return single(bytes, null);
-        if (encoding.equals("windows-1252") || encoding.equals("cp1252")) return single(bytes, WINDOWS_1252);
-        if (encoding.equals("windows-1251") || encoding.equals("cp1251")) return single(bytes, WINDOWS_1251);
-        return utf8(bytes, 0);
+        return decode(bytes, new XmlHandler() {});
     }
 
-    /** The encoding that the declaration names, in small letters; {@code ""} where there is none. */
-    static String declared(byte[] bytes) {
-        int n = Math.min(bytes.length, 256);
-        StringBuilder head = new StringBuilder(n);
-        for (int i = 0; i < n; i++) head.append((char) (bytes[i] & 0xff));
-        String s = head.toString();
+    /**
+     * The text of the bytes, without a byte order mark; tells {@code problems} what is wrong with them, at places in that
+     * text: bytes that are no characters, a byte order mark and a declaration that name different encodings, and an
+     * encoding that is not known.
+     */
+    public static String decode(byte[] bytes, XmlHandler problems) {
+        XmlBytes d = new XmlBytes(problems, bytes.length);
+        int n = bytes.length;
+        String found;
+        if (n >= 3 && (bytes[0] & 0xff) == 0xef && (bytes[1] & 0xff) == 0xbb && (bytes[2] & 0xff) == 0xbf) {
+            d.utf8(bytes, 3);
+            found = "utf-8";
+        } else if (n >= 2 && (bytes[0] & 0xff) == 0xfe && (bytes[1] & 0xff) == 0xff) {
+            d.utf16(bytes, 2, true);
+            found = "utf-16";
+        } else if (n >= 2 && (bytes[0] & 0xff) == 0xff && (bytes[1] & 0xff) == 0xfe) {
+            d.utf16(bytes, 2, false);
+            found = "utf-16";
+        } else if (n >= 4 && bytes[0] == 0 && bytes[1] == '<' && bytes[2] == 0 && bytes[3] == '?') {
+            d.utf16(bytes, 0, true);
+            found = "utf-16";
+        } else if (n >= 4 && bytes[0] == '<' && bytes[1] == 0 && bytes[2] == '?' && bytes[3] == 0) {
+            d.utf16(bytes, 0, false);
+            found = "utf-16";
+        } else {
+            String encoding = declared(bytes);
+            if (encoding.equals("iso-8859-1") || encoding.equals("latin1") || encoding.equals("iso_8859-1") || encoding.equals("us-ascii")
+                    || encoding.equals("ascii")) {
+                d.single(bytes, null);
+            } else if (encoding.equals("windows-1252") || encoding.equals("cp1252")) {
+                d.single(bytes, WINDOWS_1252);
+            } else if (encoding.equals("windows-1251") || encoding.equals("cp1251")) {
+                d.single(bytes, WINDOWS_1251);
+            } else {
+                d.utf8(bytes, 0);
+                if (!encoding.isEmpty() && !encoding.equals("utf-8") && !encoding.equals("utf8")) {
+                    String why = encoding.startsWith("utf-16") || encoding.startsWith("ucs-2") || encoding.startsWith("iso-10646")
+                            ? "the declaration names " + encoding + ", but the bytes are not: no byte order mark"
+                            : "the encoding " + encoding + " is not known here: read as UTF-8";
+                    problems.problem(0, 0, why);
+                }
+            }
+            return d.out.toString();
+        }
+        String text = d.out.toString();
+        String encoding = declared(text);
+        boolean agrees = encoding.isEmpty() || (found.equals("utf-8") ? encoding.equals("utf-8") || encoding.equals("utf8")
+                : encoding.startsWith("utf-16") || encoding.startsWith("ucs-2") || encoding.startsWith("iso-10646-ucs-2"));
+        if (!agrees) problems.problem(0, 0, "the bytes are " + found.toUpperCase() + ", but the declaration names " + encoding);
+        return text;
+    }
+
+    /** The encoding that the declaration at the start of a text names, in small letters; {@code ""} where there is none. */
+    static String declared(String s) {
         int end = s.indexOf("?>");
         if (!s.startsWith("<?xml") || end < 0) return "";
         int at = s.indexOf("encoding", 5);
@@ -48,18 +92,39 @@ public final class XmlBytes {
         return close < 0 || close > end ? "" : s.substring(at + 1, close).toLowerCase();
     }
 
-    /** @param high what 0x80 to 0xff are, or null for ISO-8859-1 */
-    private static String single(byte[] bytes, String high) {
-        StringBuilder out = new StringBuilder(bytes.length);
-        for (byte b : bytes) {
-            int c = b & 0xff;
-            out.append(high != null && c >= 0x80 ? high.charAt(c - 0x80) : (char) c);
+    /** U+FFFD for bytes that are no character, and a problem, joined to the one before where they follow it. */
+    private int lastWrong = -2;
+
+    private void wrong(String what) {
+        int at = out.length();
+        out.append('\uFFFD');
+        if (lastWrong == at - 1) {
+            lastWrong = at;
+            return;
         }
-        return out.toString();
+        lastWrong = at;
+        problems.problem(at, at + 1, what);
     }
 
-    private static String utf16(byte[] bytes, int from, boolean bigEndian) {
-        StringBuilder out = new StringBuilder(bytes.length / 2);
+    /** The encoding that the declaration names, in small letters; {@code ""} where there is none. */
+    static String declared(byte[] bytes) {
+        int n = Math.min(bytes.length, 256);
+        StringBuilder head = new StringBuilder(n);
+        for (int i = 0; i < n; i++) head.append((char) (bytes[i] & 0xff));
+        return declared(head.toString());
+    }
+
+    /** @param high what 0x80 to 0xff are, or null for ISO-8859-1 */
+    private void single(byte[] bytes, String high) {
+        for (byte b : bytes) {
+            int c = b & 0xff;
+            char ch = high != null && c >= 0x80 ? high.charAt(c - 0x80) : (char) c;
+            if (ch == '\uFFFD') wrong("a byte that is no character of this encoding");
+            else out.append(ch);
+        }
+    }
+
+    private void utf16(byte[] bytes, int from, boolean bigEndian) {
         int count = (bytes.length - from) / 2;
         for (int k = 0; k < count; k++) {
             char c = unit(bytes, from + 2 * k, bigEndian);
@@ -72,10 +137,10 @@ public final class XmlBytes {
                 }
             }
             // Half of a pair on its own is no character.
-            out.append(c >= 0xd800 && c <= 0xdfff ? '\uFFFD' : c);
+            if (c >= 0xd800 && c <= 0xdfff) wrong("half of a surrogate pair");
+            else out.append(c);
         }
-        if ((bytes.length - from) % 2 != 0) out.append('�');
-        return out.toString();
+        if ((bytes.length - from) % 2 != 0) wrong("a byte left over at the end of UTF-16");
     }
 
     private static char unit(byte[] bytes, int i, boolean bigEndian) {
@@ -84,8 +149,7 @@ public final class XmlBytes {
         return (char) (high << 8 | low);
     }
 
-    private static String utf8(byte[] bytes, int from) {
-        StringBuilder out = new StringBuilder(bytes.length);
+    private void utf8(byte[] bytes, int from) {
         int i = from;
         while (i < bytes.length) {
             int b = bytes[i] & 0xff;
@@ -109,7 +173,7 @@ public final class XmlBytes {
                 c = b & 0x07;
                 least = 0x10000;
             } else {
-                out.append('�');
+                wrong("bytes that are no UTF-8");
                 i++;
                 continue;
             }
@@ -120,13 +184,12 @@ public final class XmlBytes {
             }
             if (j != i + more + 1 || c < least || c > 0x10ffff || c >= 0xd800 && c <= 0xdfff) {
                 // Wrong or cut off: one replacement for what was read.
-                out.append('�');
+                wrong("bytes that are no UTF-8");
                 i = j;
                 continue;
             }
             XmlNames.append(out, c);
             i = j;
         }
-        return out.toString();
     }
 }

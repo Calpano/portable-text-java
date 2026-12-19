@@ -80,6 +80,13 @@ public final class XmlTree {
     }
 
     /** Reads a document; never fails. */
+    /** The tree of the bytes of a file, with what is wrong with the bytes among its problems; see {@link XmlBytes}. */
+    public static XmlTree parse(byte[] bytes) {
+        Builder builder = new Builder();
+        XmlReader.read(bytes, builder);
+        return builder.tree();
+    }
+
     public static XmlTree parse(String source) {
         Builder builder = new Builder();
         XmlReader.read(source, builder);
