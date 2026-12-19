@@ -689,7 +689,7 @@ public final class XmlReader {
                     String name = value.substring(i + 1, end - 1);
                     String replacement = replacement(name, from, to, attribute);
                     if (replacement == null) out.append(value, i, end);
-                    else if (attribute && !name.startsWith("#") && replacement.indexOf('<') >= 0) problem(from, to, "a < in the value of an attribute");
+                    else if (attribute && !name.startsWith("#") && predefined(name) == null && replacement.indexOf('<') >= 0) problem(from, to, "a < in the value of an attribute");
                     if (replacement != null) out.append(replacement);
                     i = end;
                 } else {

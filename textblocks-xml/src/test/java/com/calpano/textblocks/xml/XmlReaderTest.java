@@ -94,6 +94,14 @@ class XmlReaderTest {
     }
 
     @Test
+    void lessThanByAReferenceIsAllowedInAValueButNotByAnEntityOfTheDocument() {
+        XmlTree t = XmlTree.parse("<a b=\"&lt;x&gt;&#60;\"/>");
+        assertThat(t.attribute(t.root(), "b")).isEqualTo("<x><");
+        assertThat(t.problems()).isEmpty();
+        assertThat(XmlTree.parse("<!DOCTYPE a [<!ENTITY e '&#60;'>]><a b='&e;'/>").problems()).hasSize(1);
+    }
+
+    @Test
     void anEmptyElementIsEmptyWhicheverWayItWasWritten() {
         assertThat(tree("<a><b/><b></b></a>")).isEqualTo("<a>\n  <b>\n  <b>\n");
     }
