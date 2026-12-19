@@ -19,3 +19,9 @@ L1	1"/>
 <!DOCTYPE a [<!ENTITY x '&y;'><!ENTITY y '&x;'><!ENTITY f SYSTEM "file:///etc/passwd">]><a>&x;&f;</a>
 ---
 <?xml-stylesheet href="a.css"?><a b="1" b="2"><![CDATA[x
+---
+<?xml version="1.0"?>
+<!DOCTYPE svg [<!ATTLIST g fill CDATA "red">]>
+<svg xml:base="http://x.example/art/" xmlns="http://www.w3.org/2000/svg">
+<g xml:base="icons/"><title>ab é &amp; 😀</title><!--x--y--><![CDATA[c]]>d]]>e</g>
+<text>t <tspan>u</tspan></text></svg>

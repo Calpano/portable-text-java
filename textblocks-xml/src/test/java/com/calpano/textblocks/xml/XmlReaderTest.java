@@ -67,6 +67,33 @@ class XmlReaderTest {
     }
 
     @Test
+    void charactersThatXmlDoesNotAllowAreAProblemARunAtATime() {
+        XmlTree t = XmlTree.parse("<a b='\u0001'>x\u0000\u0002y\uD800z\uD83D\uDE00\uFFFE</a>\u0007");
+        assertThat(t.problems().stream().map(XmlTree.Problem::message).toList()).containsAtLeast(
+                "a character that XML does not allow, U+0001", "characters that XML does not allow, U+0000",
+                "a character that XML does not allow, U+D800", "a character that XML does not allow, U+FFFE",
+                "a character that XML does not allow, U+0007");
+        assertThat(t.problems().stream().filter(p -> p.message().contains("does not allow")).count()).isEqualTo(5);
+        assertThat(t.text(t.root())).isEqualTo("x\u0000\u0002y\uD800z\uD83D\uDE00\uFFFE");
+    }
+
+    @Test
+    void xmlBaseIsResolvedFromTheOutermostIn() {
+        XmlTree t = XmlTree.parse("<svg xml:base='http://x.example/art/'><g xml:base='icons/'><use href='../a.svg#i'/></g><image/></svg>");
+        int g = t.elements(t.root())[0];
+        int use = t.elements(g)[0];
+        int image = t.elements(t.root())[1];
+        assertThat(t.base(use, null)).isEqualTo("http://x.example/art/icons/");
+        assertThat(t.resolve(use, null, t.attribute(use, "href"))).isEqualTo("http://x.example/art/a.svg#i");
+        assertThat(t.base(image, "file:///d/p.svg")).isEqualTo("http://x.example/art/");
+        XmlTree plain = XmlTree.parse("<svg><g xml:base='sub/'><image/></g></svg>");
+        int image2 = plain.elements(plain.elements(plain.root())[0])[0];
+        assertThat(plain.base(image2, "file:///d/p.svg")).isEqualTo("file:///d/sub/");
+        assertThat(plain.base(plain.root(), null)).isNull();
+        assertThat(plain.resolve(image2, null, "i.png")).isEqualTo("sub/i.png");
+    }
+
+    @Test
     void anEmptyElementIsEmptyWhicheverWayItWasWritten() {
         assertThat(tree("<a><b/><b></b></a>")).isEqualTo("<a>\n  <b>\n  <b>\n");
     }

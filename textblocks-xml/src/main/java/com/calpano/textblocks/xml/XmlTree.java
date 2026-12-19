@@ -237,6 +237,32 @@ public final class XmlTree {
         return true;
     }
 
+    /**
+     * The URI that relative URIs in the node are resolved against: what {@code xml:base} of the node and of the elements
+     * it is in says, resolved against {@code documentUri}, the URI the document has, or null where it has none. Null
+     * where neither says anything; relative where only relative ones do.
+     */
+    public String base(int node, String documentUri) {
+        String base = documentUri;
+        // From the outermost in.
+        List<String> bases = new ArrayList<>();
+        for (int n = node; n > 0; n = parent[n]) {
+            String b = kind[n] == ELEMENT ? attribute(n, XmlTag.XML_NAMESPACE, "base") : null;
+            if (b != null) bases.add(b);
+        }
+        for (int i = bases.size() - 1; i >= 0; i--) base = base == null ? bases.get(i) : XmlUris.resolve(base, bases.get(i));
+        return base;
+    }
+
+    /**
+     * A URI in the node, such as the {@code href} of an SVG {@code <use>} or {@code <image>}, resolved against
+     * {@link #base}. Only resolved: nothing is fetched.
+     */
+    public String resolve(int node, String documentUri, String uri) {
+        String base = base(node, documentUri);
+        return base == null ? uri : XmlUris.resolve(base, uri);
+    }
+
     /** Whether {@code xml:space="preserve"} holds for the node, from it or an element it is in. */
     public boolean preservesSpace(int node) {
         for (int n = node; n > 0; n = parent[n]) {
@@ -267,6 +293,14 @@ public final class XmlTree {
 
     public String attributeValue(int node, int i) {
         return attributeValue[firstAttribute[node] + i];
+    }
+
+    /**
+     * Whether attribute {@code i} is written in the tag. Those that an {@code <!ATTLIST>} of the DOCTYPE gives are not:
+     * their places are all at the end of the tag.
+     */
+    public boolean isSpecified(int node, int i) {
+        return attributeFrom(node, i) < attributeTo(node, i);
     }
 
     /** Where the name of attribute {@code i} starts. */

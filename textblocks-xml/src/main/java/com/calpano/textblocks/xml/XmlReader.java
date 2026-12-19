@@ -21,8 +21,9 @@ import java.util.Set;
  *
  * <p>What it does that files use, SVGs in particular: namespaces; entities declared in the internal subset of the
  * {@code DOCTYPE}, also with elements in them, as some programs write; references to characters; line ends and spaces
- * in attribute values as XML has them. What it does not do: validate, read an external DTD or entity, or apply defaults
- * of attributes. Its input is text: {@link XmlBytes} makes text of bytes.
+ * in attribute values as XML has them; defaults of attributes that an {@code <!ATTLIST>} of the internal subset gives;
+ * a problem for each run of characters that XML does not allow. What it does not do: validate, or read an external DTD
+ * or entity. Its input is text: {@link XmlBytes} makes text of bytes.
  *
  * <p>It runs where J2CL does.
  */
@@ -165,9 +166,39 @@ public final class XmlReader {
             h.raw(from(from), to(to), xml.substring(from, to), why);
         }
 
+        /** Up to where the characters are checked. */
+        private int checked;
+
+        /** A problem for each run of characters that XML does not allow, up to {@code to}; not in what an entity stands for. */
+        private void checkCharacters(int to) {
+            if (fixedFrom >= 0) return;
+            while (checked < to) {
+                int width = allowed(checked);
+                if (width > 0) {
+                    checked += width;
+                    continue;
+                }
+                int start = checked;
+                while (checked < length && allowed(checked) == 0) checked++;
+                int first = xml.charAt(start);
+                problem(start, checked, (checked - start == 1 ? "a character" : "characters") + " that XML does not allow, U+"
+                        + Integer.toHexString(0x10000 | first).substring(1).toUpperCase());
+            }
+        }
+
+        /** How many chars the character at {@code i} has, where XML allows it; else 0. */
+        private int allowed(int i) {
+            char ch = xml.charAt(i);
+            if (ch >= 0x20 && ch < 0xd800 || ch == '\n' || ch == '\t' || ch == '\r' || ch >= 0xe000 && ch <= 0xfffd) return 1;
+            if (ch >= 0xd800 && ch <= 0xdbff && i + 1 < length && xml.charAt(i + 1) >= 0xdc00 && xml.charAt(i + 1) <= 0xdfff) return 2;
+            return 0;
+        }
+
         void run() {
             textFrom = at;
+            checked = at;
             while (at < length) {
+                checkCharacters(at);
                 char ch = xml.charAt(at);
                 if (ch == '<' && startsMarkup()) {
                     flush();
@@ -187,6 +218,7 @@ public final class XmlReader {
                 }
             }
             flush();
+            checkCharacters(length);
             for (int i = open.size() - 1; i >= 0; i--) {
                 problem(length, length, "<" + open.get(i) + "> is not closed");
                 close(length, length);
@@ -710,7 +742,8 @@ public final class XmlReader {
             if (fixedFrom >= 0) {
                 tag.from = fixedFrom;
                 tag.to = fixedTo;
-                for (int k = 0; k < 3 * tag.count; k++) tag.places[k] = k % 3 == 0 ? fixedFrom : fixedTo;
+                // Those that the DOCTYPE gives keep no width.
+                for (int k = 0; k < 3 * tag.count; k++) tag.places[k] = k % 3 == 0 && k < 3 * tag.specified ? fixedFrom : fixedTo;
             }
             int before = c.bound();
             if (fixedFrom < 0 && open.isEmpty()) {

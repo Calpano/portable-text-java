@@ -24,6 +24,7 @@ class HostileInputTest {
         return assertTimeoutPreemptively(Duration.ofSeconds(5), () -> {
             XmlTree tree = XmlTree.parse(xml);
             Block block = XmlToPortableText.of(xml);
+            assertThat(XmlTree.parse(XmlWriter.write(tree)).size()).isAtMost(tree.size());
             assertThat(PortableText.toPlainText(block)).isEqualTo(xml);
             assertThat(tree.size()).isAtMost(xml.length() + XmlReader.MOST_EXPANDED + 1);
             return tree;
