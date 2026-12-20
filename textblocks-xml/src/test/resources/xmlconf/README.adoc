@@ -1,0 +1,66 @@
+= XML conformance tests
+:toc: macro
+
+These are the parts of the W3C XML Conformance Test Suite that may be passed on.
+`XmlConfTest` runs them on each build.
+
+toc::[]
+
+[[what-is-here]]
+== What is here
+
+The files under `eduni` are unchanged copies from `xmlts20130923.tar.gz`, the W3C's release of 23 September 2013.
+They are Richard Tobin's and the University of Edinburgh's tests.
+
+.The parts
+* `eduni/xml-1.1`: XML 1.1.
+* `eduni/namespaces`: Namespaces in XML 1.0 and 1.1, and the errata to their first edition.
+* `eduni/errata-2e`, `eduni/errata-3e`, `eduni/errata-4e`: the errata to the editions of XML 1.0.
+
+`xmlconf.xml` is ours: it puts these parts together, as the suite's own catalog does for all of its parts.
+
+[[licence]]
+== Licence
+
+The copyright notice of each part is in the `xmlconf.xml` of its folder, and it is kept there.
+
+.The notices
+* `eduni/xml-1.1`: "Copyright Richard Tobin, HCRC February 2003. May be freely redistributed provided copyright notice is retained."
+* `eduni/namespaces`: "Copyright Richard Tobin, HCRC February 2003. May be freely redistributed provided copyright notice is retained."
+* `eduni/namespaces/errata-1e`: "Copyright Richard Tobin, HCRC June 2006. May be freely redistributed provided copyright notice is retained."
+* `eduni/errata-2e`: "Copyright Richard Tobin, HCRC July 2003. May be freely redistributed provided copyright notice is retained."
+* `eduni/errata-3e`: "Copyright Richard Tobin, HCRC June 2006. May be freely redistributed provided copyright notice is retained."
+* `eduni/errata-4e`: "Copyright University of Edinburgh, HCRC February 2008. May be freely redistributed provided copyright notice is retained."
+
+These files are not under the MIT licence of this module.
+
+[[left-out]]
+== What is left out
+
+The rest of the suite may not be copied here, so it is not.
+
+.Left out, and why
+* `xmltest`, James Clark's tests: they may be passed on only as his unchanged `xmltest.zip`.
+* `sun` and `japanese`: "Copyright 1998 by Sun Microsystems, Inc. All Rights Reserved."
+* `ibm`: "(C) Copyright IBM Corp. All rights reserved."
+* `oasis`, and `eduni/misc` by Bjoern Hoehrmann: no licence is given.
+* The suite's `xmlconf.xml` and each `testcases.dtd`: Sun's, "All Rights Reserved".
+* In `eduni/errata-4e`, the files `ibm*.xml`, taken from IBM's tests, and `140.xml` and `141.xml`, taken from James Clark's.
+Their catalog is unchanged and still lists them; `XmlConfTest` skips a test whose file is not here.
+
+[[more-tests]]
+== More tests
+
+The whole suite has about 2,500 tests: those left out here are most of them.
+
+.To run them all
+. Download `xmlts20130923.tar.gz` from link:https://www.w3.org/XML/Test/[the W3C's page of the suite].
+. Unpack it into a folder `xmlconf` next to this repository, or anywhere else.
+. Run the tests; where it is not next to the repository, name the folder:
++
+[source,bash]
+----
+mvn -pl textblocks-xml test -DargLine="-Dxmlconf=/path/to/xmlconf"
+----
+
+`XmlConfTest` then reads the whole suite, not the parts here, and writes what it found to `target/xmlconf-report.txt`.

@@ -19,9 +19,10 @@ import java.util.TreeMap;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
- * The W3C XML Conformance Test Suite, read where it is unpacked: {@code -Dxmlconf=.../xmlconf}, by default
- * {@code xmlconf} next to this repository. Its licence allows no copy here; download {@code xmlts20130923.tar.gz} from
- * {@code https://www.w3.org/XML/Test/}. Skipped where it is not there.
+ * The W3C XML Conformance Test Suite. The whole suite is read where it is unpacked: {@code -Dxmlconf=.../xmlconf}, or
+ * {@code xmlconf} next to this repository; download {@code xmlts20130923.tar.gz} from {@code https://www.w3.org/XML/Test/}.
+ * Where it is not there, the parts that may be passed on are read, from {@code src/test/resources/xmlconf}: see the
+ * README there. A test whose file is not there is skipped.
  *
  * <p>Writes a report to {@code target/xmlconf-report.txt}: per kind of test, how many are as expected, and each that
  * is not. Fails where a file that is not well formed has no problem, or where one that is well formed, without external
@@ -39,7 +40,14 @@ class XmlConfTest {
             // XML 1.1 with an external DTD that is XML 1.0: broken only with the DTD read.
             "ibm-1-1-not-wf-P77-ibm77n14.xml");
 
-    static final Path XMLCONF = Path.of(System.getProperty("xmlconf", "../../xmlconf"));
+    static final Path XMLCONF = suite();
+
+    private static Path suite() {
+        String named = System.getProperty("xmlconf");
+        if (named != null) return Path.of(named);
+        Path whole = Path.of("../../xmlconf");
+        return Files.isRegularFile(whole.resolve("xmlconf.xml")) ? whole : Path.of("src/test/resources/xmlconf");
+    }
 
     record Case(String id, Path file, String type, String entities, String version, String edition, String namespace, Path output,
             String recommendation) {}
@@ -77,7 +85,7 @@ class XmlConfTest {
         Map<String, List<String>> wrong = new TreeMap<>();
         for (Case c : cases()) {
             String group = group(c);
-            if (group == null) continue;
+            if (group == null || !Files.exists(c.file())) continue;
             String failure = check(c);
             int[] count = counts.computeIfAbsent(group, g -> new int[2]);
             count[failure == null ? 0 : 1]++;

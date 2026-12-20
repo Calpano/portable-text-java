@@ -42,8 +42,8 @@ class JdkOracleTest {
         for (Path folder : FOLDERS) {
             if (!Files.isDirectory(folder)) continue;
             try (Stream<Path> files = Files.walk(folder)) {
-                // The files of src/test/resources/cve are CveTest's.
-                files.filter(p -> !p.toString().contains("/cve/"))
+                // The files of src/test/resources/cve are CveTest's, those of xmlconf XmlConfTest's.
+                files.filter(p -> !p.toString().contains("/cve/") && !p.toString().contains("/xmlconf/"))
                         .filter(p -> p.toString().endsWith(".svg") || p.toString().endsWith(".xml")).sorted().forEach(out::add);
             }
         }

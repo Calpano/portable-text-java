@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The parts of the W3C XML Conformance Test Suite that may be passed on, as README.adoc says.
+     This catalog is ours; the parts it reads are Richard Tobin's and the University of Edinburgh's. -->
+<!DOCTYPE TESTSUITE [
+    <!ENTITY eduni-errata2e SYSTEM "eduni/errata-2e/errata2e.xml">
+    <!ENTITY eduni-xml11    SYSTEM "eduni/xml-1.1/xml11.xml">
+    <!ENTITY eduni-ns10     SYSTEM "eduni/namespaces/1.0/rmt-ns10.xml">
+    <!ENTITY eduni-ns11     SYSTEM "eduni/namespaces/1.1/rmt-ns11.xml">
+    <!ENTITY eduni-errata3e SYSTEM "eduni/errata-3e/errata3e.xml">
+    <!ENTITY eduni-nse      SYSTEM "eduni/namespaces/errata-1e/errata1e.xml">
+    <!ENTITY eduni-errata4e SYSTEM "eduni/errata-4e/errata4e.xml">
+]>
+<TESTSUITE PROFILE="The Edinburgh parts of the W3C XML Conformance Test Suite 20130923">
+<TESTCASES xml:base="eduni/errata-2e/">&eduni-errata2e;</TESTCASES>
+<TESTCASES xml:base="eduni/xml-1.1/">&eduni-xml11;</TESTCASES>
+<TESTCASES xml:base="eduni/namespaces/1.0/">&eduni-ns10;</TESTCASES>
+<TESTCASES xml:base="eduni/namespaces/1.1/">&eduni-ns11;</TESTCASES>
+<TESTCASES xml:base="eduni/errata-3e/">&eduni-errata3e;</TESTCASES>
+<TESTCASES xml:base="eduni/errata-4e/">&eduni-errata4e;</TESTCASES>
+<TESTCASES xml:base="eduni/namespaces/errata-1e/">&eduni-nse;</TESTCASES>
+</TESTSUITE>
