@@ -1,0 +1,78 @@
+= portable-text-java
+:toc:
+:toclevels: 1
+
+Portable Text in Java, a reader of XML, and highlighters of source code.
+They run on the JVM and, through J2CL, in JavaScript.
+text-blocks, vector-shapes, adoc-java and a card tool build on them.
+
+[[why]]
+== Why a Repository of Its Own
+
+These modules came from text-blocks, where they had moved to from adoc-java.
+vector-shapes needs textblocks-xml, and text-blocks needs vector-shapes; with the modules here, nothing goes in a circle.
+
+.What is built first
+. portable-text-java, this repository.
+. vector-shapes.
+. text-blocks.
+
+The Maven coordinates and the Java packages are as they were in text-blocks, so that no user had to change.
+
+[[modules]]
+== Modules
+
+xref:portable-text-java/README.adoc[portable-text-java]:: The model of Portable Text: JSON, schemas, and what renderers need.
+No dependencies.
+link:textblocks-xml[textblocks-xml]:: A reader of XML that runs where J2CL does and never gives up on a broken file: what it cannot read stays as it is.
+It needs portable-text-java only.
+link:textblocks-highlight[textblocks-highlight]:: `Highlighter`, the interface that finds tokens in source code, and `Highlight`, which colours the code in Portable Text with it.
+It needs portable-text-java only, so a tool that renders HTML can use it too.
+xref:textblocks-highlight-jvm/README.adoc[textblocks-highlight-jvm]:: `TextMate`, a `Highlighter` for the JVM, with the grammars and styles.
+xref:textblocks-highlight-js/README.adoc[textblocks-highlight-js]:: The same in JavaScript.
+
+Each jar also has its sources, where J2CL looks for them, so a J2CL project in another repository depends on a module as on any other.
+
+[[xml]]
+== The Reader of XML
+
+textblocks-xml knows namespaces, entities declared in the file, also with elements in them, and the encodings that SVG files have.
+It tells a handler what it finds, as SAX does, with the place of each piece.
+`XmlTree` is a small tree of it, and `XmlToPortableText` makes the source Portable Text whose marks say what each piece is, ready to be coloured.
+It applies the defaults that an `<!ATTLIST>` of the file gives, says where characters are that XML does not allow, and resolves `xml:base` and links against it, without fetching anything.
+`XmlWriter` writes a tree or the events back as XML, as it was or indented, and well formed where the source was not.
+It began as a document tool's `XmlReader`.
+
+.What its tests show
+* It reads the files of 157 CVEs of parsers of XML safely, made after what triggered each, in `src/test/resources/cve`.
+* It reads XML 1.1 and Namespaces 1.1 as well: their line ends, control characters as references, and prefixes that are undeclared.
+* It finds what makes each broken file of the W3C's XML conformance suite broken, 951 of XML 1.0 and 142 of 143 of XML 1.1.
+It reads the 767 well-formed ones of XML 1.0 as they are, but for two, and all 61 of XML 1.1; where the suite needs an external entity, it is left out.
+* `XmlConfTest` runs the suite where it is unpacked; otherwise it runs the parts of it whose licence lets them be passed on, which are in xref:textblocks-xml/src/test/resources/xmlconf/README.adoc[the module's test resources], with where to get the rest.
+* `JdkOracleTest` compares it with the JDK's parser, over the SVG files of vector-shapes, where that repository is next to this one.
+
+[[build]]
+== Build
+
+.Commands
+[source,sh]
+----
+mvn install         # the modules and their tests
+mvn -Pjs install    # also the tests of textblocks-highlight-js in Node.js; needs npm
+----
+
+The J2CL build and the comparison of Node.js with the JVM are in text-blocks, in its module textblocks-js.
+
+.Tools
+`tools/sync-grammars.sh`:: Refreshes the grammars and styles of textblocks-highlight-jvm.
+`tools/GenScopes.java`:: Makes `scopes.mjs` of textblocks-highlight-js from `Scopes.java` of textblocks-highlight.
+
+[[licence]]
+== Licence
+
+link:LICENSE[MIT licence] (`MIT`), for all modules; each jar carries it.
+
+.Parts from elsewhere
+* portable-text-java has two classes after `@portabletext/toolkit`, under the link:portable-text-java/src/main/resources/META-INF/LICENSE-portabletext[MIT licence].
+* textblocks-highlight-jvm and textblocks-highlight-js have grammars and styles from several projects, each under its own licence; their link:textblocks-highlight-jvm/src/main/resources/com/calpano/textblocks/highlight/jvm/NOTICE[notice] lists them.
+* textblocks-xml has tests of the W3C's XML conformance suite, under the licence of their authors; see xref:textblocks-xml/src/test/resources/xmlconf/README.adoc[their README].

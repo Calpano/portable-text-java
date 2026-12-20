@@ -1,7 +1,7 @@
 {
   "name": "textblocks-highlight",
   "version": "0.1.0",
-  "license": "EPL-2.0",
+  "license": "MIT",
   "private": true,
   "type": "module",
   "description": "Source code to tokens, with TextMate grammars",

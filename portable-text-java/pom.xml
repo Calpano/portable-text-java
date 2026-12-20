@@ -5,22 +5,12 @@
   <modelVersion>4.0.0</modelVersion>
   <parent>
     <groupId>com.calpano.textblocks</groupId>
-    <artifactId>textblocks-parent</artifactId>
+    <artifactId>portable-text-parent</artifactId>
     <version>0.1.0-SNAPSHOT</version>
   </parent>
   <artifactId>portable-text-java</artifactId>
   <name>portable-text-java</name>
   <description>Portable Text in Java: its model, JSON, schemas, and what renderers need. Zero dependencies.</description>
-  <licenses>
-    <license>
-      <name>MIT License</name>
-      <url>https://opensource.org/license/mit</url>
-      <distribution>repo</distribution>
-    </license>
-  </licenses>
-  <properties>
-    <licence.directory>${project.basedir}</licence.directory>
-  </properties>
   <dependencies>
     <dependency>
       <groupId>org.assertj</groupId>
