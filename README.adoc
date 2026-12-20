@@ -178,7 +178,7 @@ A J2CL project needs no extra dependency.
 [[why]]
 == Related Projects
 
-text-blocks, vector-shapes, https://github.com/Calpano/adoc-java[adoc-java] and a card tool build on these modules.
+text-blocks, vector-shapes and https://github.com/Calpano/adoc-java[adoc-java] build on these modules.
 
 The modules were once part of text-blocks, where they were called `textblocks-...`, with the `groupId` and packages `com.calpano.textblocks`.
 They moved here because vector-shapes needs portable-text-xml while text-blocks needs vector-shapes, which would have been a circular dependency.
