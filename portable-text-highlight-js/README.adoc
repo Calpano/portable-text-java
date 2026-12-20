@@ -1,0 +1,38 @@
+= portable-text-highlight-js
+:toc:
+
+The highlighter of xref:../portable-text-highlight-jvm/README.adoc[portable-text-highlight-jvm] in JavaScript, with the same grammars and styles.
+Its engine is that of Visual Studio Code: the npm packages `vscode-textmate` and `vscode-oniguruma`.
+
+.Tokens of a piece of code
+[source,javascript]
+----
+import { createHighlighter } from './highlight.mjs';
+
+const highlighter = await createHighlighter(); // <1>
+highlighter.tokens('int x;', 'java');          // <2>
+highlighter.stylesheet('github');              // <3>
+----
+<1> Ready for all languages and styles; the options `languages` and `styles` name fewer.
+<2> For each line, kinds and texts in turns: `[['kt', 'int', null, ' x', 'p', ';']]`.
+<3> The CSS of a style of Rouge.
+
+In a browser, a bundler has to find the two packages, and the option `wasm` has to be what is in `onig.wasm`.
+
+[[files]]
+== Files
+
+The build puts everything into `target/classes`, and so at the root of the jar, for other projects to copy from.
+
+.Files that belong next to each other
+`highlight.mjs`:: The highlighter.
+`scopes.mjs`:: Which kind a TextMate scope is.
+`tools/GenScopes.java` makes it from `Scopes.java` in portable-text-highlight.
+`languages.tsv`, `grammars/`, `styles.txt`, `styles/`, `NOTICE`:: Those of portable-text-highlight-jvm.
+
+[[same]]
+== The Same as on the JVM
+
+With `-Pjs`, a test compares the tokens of a sample text in every language, and the kinds of all scopes.
+
+Differences are left only for a few odd cases with characters outside the basic plane, such as a joined emoji as a name in Julia.

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Refresh the TextMate grammars and the styles of textblocks-highlight-jvm.
+# Refresh the TextMate grammars and the styles of portable-text-highlight-jvm.
 #
 # The grammars are from the language pack of Eclipse TM4E, and what it lacks from the npm package
 # tm-grammars, which names their licences. Only those under a permissive licence are taken. The
@@ -13,7 +13,7 @@ SHA1=e870c595d9e23799b69740e05658730f8b74476d
 TM4E=f00869ef0d5bc4fa1cda5e5ae82864a8260406ca
 
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-OUT="$ROOT_DIR/textblocks-highlight-jvm/src/main/resources/com/calpano/textblocks/highlight/jvm"
+OUT="$ROOT_DIR/portable-text-highlight-jvm/src/main/resources/com/calpano/portabletext/highlight/jvm"
 WORK="$(cd "$(mktemp -d)" && pwd -P)"
 trap 'rm -rf "$WORK"' EXIT
 

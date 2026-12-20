@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>com.calpano.portabletext</groupId>
+    <artifactId>portable-text-parent</artifactId>
+    <version>0.1.0-SNAPSHOT</version>
+  </parent>
+  <artifactId>portable-text-highlight-js</artifactId>
+  <name>portable-text-highlight-js</name>
+  <description>A highlighter in JavaScript, with the grammars of portable-text-highlight-jvm and the engine of Visual Studio Code. The files are at the root of the jar.</description>
+  <properties>
+    <!-- They need Node.js and packages from npm: with -Pjs only. -->
+    <skipTests>true</skipTests>
+  </properties>
+  <dependencies>
+    <dependency>
+      <groupId>com.calpano.portabletext</groupId>
+      <artifactId>portable-text-highlight-jvm</artifactId>
+      <version>${project.version}</version>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+  <build>
+    <resources>
+      <resource><directory>src/main/js</directory></resource>
+      <resource><directory>../portable-text-highlight-jvm/src/main/resources/com/calpano/portabletext/highlight/jvm</directory></resource>
+    </resources>
+  </build>
+  <profiles>
+    <profile>
+      <id>js</id>
+      <properties>
+        <skipTests>false</skipTests>
+      </properties>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.codehaus.mojo</groupId>
+            <artifactId>exec-maven-plugin</artifactId>
+            <version>3.6.2</version>
+            <executions>
+              <execution>
+                <id>packages</id>
+                <phase>process-test-resources</phase>
+                <goals><goal>exec</goal></goals>
+                <configuration>
+                  <skip>${skipTests}</skip>
+                  <executable>npm</executable>
+                  <arguments>
+                    <argument>ci</argument>
+                    <argument>--ignore-scripts</argument>
+                    <argument>--no-audit</argument>
+                    <argument>--no-fund</argument>
+                  </arguments>
+                </configuration>
+              </execution>
+            </executions>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+  </profiles>
+</project>

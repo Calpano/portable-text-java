@@ -2,77 +2,196 @@
 :toc:
 :toclevels: 1
 
-Portable Text in Java, a reader of XML, and highlighters of source code.
-They run on the JVM and, through J2CL, in JavaScript.
-text-blocks, vector-shapes, adoc-java and a card tool build on them.
+Three things for Java and JavaScript:
 
-[[why]]
-== Why a Repository of Its Own
+. An implementation of https://github.com/portabletext/portabletext[Portable Text], with no dependencies.
+. An XML parser, which also reads broken files.
+. A source code highlighter.
 
-These modules came from text-blocks, where they had moved to from adoc-java.
-vector-shapes needs textblocks-xml, and text-blocks needs vector-shapes; with the modules here, nothing goes in a circle.
+The XML parser and the highlighter build on the first: both can give their result as Portable Text.
 
-.What is built first
-. portable-text-java, this repository.
-. vector-shapes.
-. text-blocks.
+Portable Text is a JSON format for rich text.
+Instead of a string of HTML or Markdown, a document is a list of blocks, and each block has spans of text with marks such as `strong`.
+That makes it easy to process a document in code and to render it to any format.
 
-The Maven coordinates and the Java packages are as they were in text-blocks, so that no user had to change.
+.How it runs in JavaScript
+* Portable Text, the XML parser and the highlighter's common part are Java code that https://github.com/google/j2cl[J2CL] compiles to JavaScript as it is.
+* The highlighting engine is not compiled: there is one for the JVM and one written in JavaScript, with the same grammars and styles.
 
 [[modules]]
-== Modules
+== Which Module Do I Need?
 
-xref:portable-text-java/README.adoc[portable-text-java]:: The model of Portable Text: JSON, schemas, and what renderers need.
-No dependencies.
-link:textblocks-xml[textblocks-xml]:: A reader of XML that runs where J2CL does and never gives up on a broken file: what it cannot read stays as it is.
-It needs portable-text-java only.
-link:textblocks-highlight[textblocks-highlight]:: `Highlighter`, the interface that finds tokens in source code, and `Highlight`, which colours the code in Portable Text with it.
-It needs portable-text-java only, so a tool that renders HTML can use it too.
-xref:textblocks-highlight-jvm/README.adoc[textblocks-highlight-jvm]:: `TextMate`, a `Highlighter` for the JVM, with the grammars and styles.
-xref:textblocks-highlight-js/README.adoc[textblocks-highlight-js]:: The same in JavaScript.
+[cols="2,3,2"]
+|===
+|I want to ... |Module |Depends on
 
-Each jar also has its sources, where J2CL looks for them, so a J2CL project in another repository depends on a module as on any other.
+|read, build, validate or write Portable Text
+|xref:portable-text-java/README.adoc[portable-text-java]
+|nothing
+
+|parse XML, also broken XML, or write it
+|link:portable-text-xml[portable-text-xml]
+|portable-text-java
+
+|highlight code in Portable Text with a highlighter of my own
+|link:portable-text-highlight[portable-text-highlight]
+|portable-text-java
+
+|highlight code on the JVM, with grammars and styles included
+|xref:portable-text-highlight-jvm/README.adoc[portable-text-highlight-jvm]
+|portable-text-highlight, Eclipse TM4E
+
+|highlight code in Node.js or the browser
+|xref:portable-text-highlight-js/README.adoc[portable-text-highlight-js]
+|two npm packages
+|===
+
+If you are new here, start with portable-text-java.
+
+[[start]]
+== Getting Started
+
+You need JDK 21 or later and Maven.
+The version is still `0.1.0-SNAPSHOT`, so build it and install it into your local Maven repository first:
+
+[source,sh]
+----
+git clone https://github.com/Calpano/portable-text-java.git
+cd portable-text-java
+mvn install
+----
+
+Then add the module you need to your project:
+
+[source,xml]
+----
+<dependency>
+  <groupId>com.calpano.portabletext</groupId>
+  <artifactId>portable-text-java</artifactId>
+  <version>0.1.0-SNAPSHOT</version>
+</dependency>
+----
+
+The other modules have the same `groupId` and version.
+
+[[examples]]
+== Examples
+
+=== Read and Write Portable Text
+
+[source,java]
+----
+import com.calpano.portabletext.*;
+
+String json = """
+    [{"_type": "block", "style": "normal", "children": [
+        {"_type": "span", "text": "Hello "},
+        {"_type": "span", "text": "world", "marks": ["strong"]}]}]""";
+
+List<Node> nodes = PortableText.parse(json);
+PortableText.toPlainText(nodes);  // Hello world
+PortableText.write(nodes);        // the same JSON again
+
+// Or build a block in code:
+Block block = Block.of("normal", Span.of("Hello "), Span.of("world", "strong"));
+----
+
+The xref:portable-text-java/README.adoc[module's README] explains the model, schemas, validation, and the helpers for writing a renderer.
+
+=== Parse Broken XML
+
+[source,java]
+----
+import com.calpano.portabletext.xml.*;
+
+XmlTree tree = XmlTree.parse("<a><b x='1'>text</a>");  // <b> is never closed
+tree.problems();         // one problem, with its position: <b> is not closed
+XmlWriter.write(tree);   // <a><b x="1">text</b></a>
+----
+
+=== Highlight Source Code
+
+[source,java]
+----
+import com.calpano.portabletext.highlight.*;
+import com.calpano.portabletext.highlight.jvm.TextMate;
+
+TextMate textMate = new TextMate();
+textMate.tokens("int x;", "java");                      // per line: kt "int", " x", p ";"
+textMate.stylesheet("github");                          // the CSS of a style
+List<Node> coloured = Highlight.apply(nodes, textMate); // all code objects in a document
+----
+
+The kinds of tokens, such as `kt` for the keyword of a type, are the CSS classes that Pygments and Rouge use.
 
 [[xml]]
-== The Reader of XML
+== More about the XML Reader
 
-textblocks-xml knows namespaces, entities declared in the file, also with elements in them, and the encodings that SVG files have.
-It tells a handler what it finds, as SAX does, with the place of each piece.
-`XmlTree` is a small tree of it, and `XmlToPortableText` makes the source Portable Text whose marks say what each piece is, ready to be coloured.
-It applies the defaults that an `<!ATTLIST>` of the file gives, says where characters are that XML does not allow, and resolves `xml:base` and links against it, without fetching anything.
-`XmlWriter` writes a tree or the events back as XML, as it was or indented, and well formed where the source was not.
-It began as a document tool's `XmlReader`.
+portable-text-xml is made for files as they occur in practice, SVG in particular.
+It does not stop at an error: what it cannot read stays in the result as raw source, and each problem comes with its position.
 
-.What its tests show
-* It reads the files of 157 CVEs of parsers of XML safely, made after what triggered each, in `src/test/resources/cve`.
-* It reads XML 1.1 and Namespaces 1.1 as well: their line ends, control characters as references, and prefixes that are undeclared.
-* It finds what makes each broken file of the W3C's XML conformance suite broken, 951 of XML 1.0 and 142 of 143 of XML 1.1.
-It reads the 767 well-formed ones of XML 1.0 as they are, but for two, and all 61 of XML 1.1; where the suite needs an external entity, it is left out.
-* `XmlConfTest` runs the suite where it is unpacked; otherwise it runs the parts of it whose licence lets them be passed on, which are in xref:textblocks-xml/src/test/resources/xmlconf/README.adoc[the module's test resources], with where to get the rest.
-* `JdkOracleTest` compares it with the JDK's parser, over the SVG files of vector-shapes, where that repository is next to this one.
+.Main classes
+`XmlTree`:: A compact tree of the document, with the position of each node in the source.
+`XmlReader`, `XmlHandler`:: The same as events, as in SAX.
+`XmlWriter`:: Writes a tree or events as XML, as it was or indented, and well formed even where the source was not.
+`XmlToPortableText`:: Turns XML source into Portable Text whose marks say what each piece is, for syntax colouring.
 
-[[build]]
-== Build
+.What it supports
+* XML 1.0 and 1.1, with namespaces, and the encodings that SVG files have.
+* Entities and attribute defaults that are declared in the file itself.
+* `xml:base`, and resolving links against it.
+
+It does not validate, and it never fetches anything: external DTDs and entities are not read.
+
+.How it is tested
+* With files modelled on 157 CVEs of XML parsers, in `src/test/resources/cve`, all of which it reads safely.
+* With the W3C's XML conformance suite, leaving out tests that need an external entity.
+It detects what is wrong in all 951 broken files of XML 1.0 and in 142 of 143 of XML 1.1.
+It reads all but two of the 767 well-formed files of XML 1.0 as they are, and all 61 of XML 1.1.
+* Against the JDK's parser, with the SVG files of the vector-shapes repository.
+
+This repository has only those parts of the W3C suite that may be passed on, and `XmlConfTest` runs them by default.
+The xref:portable-text-xml/src/test/resources/xmlconf/README.adoc[README of the test files] says how to get the rest.
+
+[[develop]]
+== Working on This Repository
 
 .Commands
 [source,sh]
 ----
-mvn install         # the modules and their tests
-mvn -Pjs install    # also the tests of textblocks-highlight-js in Node.js; needs npm
+mvn install         # build and test the Java modules
+mvn -Pjs install    # also test portable-text-highlight-js; needs Node.js and npm
 ----
 
-The J2CL build and the comparison of Node.js with the JVM are in text-blocks, in its module textblocks-js.
+.Good to know
+* Code in portable-text-java, portable-text-xml and portable-text-highlight has to work with J2CL, which lacks some newer JDK methods such as `Stream.toList()`.
+`J2clSubsetTest` in each of these modules fails if you use one.
+* Each jar contains its sources, because that is where J2CL looks for them.
+A J2CL project needs no extra dependency.
+* `JdkOracleTest` uses the SVG files of vector-shapes if that repository is checked out next to this one.
+* The grammars, the styles and `scopes.mjs` are generated, so do not edit them by hand.
 
-.Tools
-`tools/sync-grammars.sh`:: Refreshes the grammars and styles of textblocks-highlight-jvm.
-`tools/GenScopes.java`:: Makes `scopes.mjs` of textblocks-highlight-js from `Scopes.java` of textblocks-highlight.
+.Generators
+`tools/sync-grammars.sh`:: Refreshes the grammars and styles of portable-text-highlight-jvm, which portable-text-highlight-js uses too.
+`tools/GenScopes.java`:: Makes `scopes.mjs` of portable-text-highlight-js from `Scopes.java` of portable-text-highlight.
+
+[[why]]
+== Related Projects
+
+text-blocks, vector-shapes, https://github.com/Calpano/adoc-java[adoc-java] and a card tool build on these modules.
+
+The modules were once part of text-blocks, where they were called `textblocks-...`, with the `groupId` and packages `com.calpano.textblocks`.
+They moved here because vector-shapes needs portable-text-xml while text-blocks needs vector-shapes, which would have been a circular dependency.
+The order to build them in is therefore portable-text-java, vector-shapes, text-blocks.
+
+The J2CL build itself, and a comparison of its results in Node.js with those on the JVM, are in text-blocks, in its module textblocks-js.
 
 [[licence]]
 == Licence
 
-link:LICENSE[MIT licence] (`MIT`), for all modules; each jar carries it.
+link:LICENSE[MIT], for all modules.
 
 .Parts from elsewhere
-* portable-text-java has two classes after `@portabletext/toolkit`, under the link:portable-text-java/src/main/resources/META-INF/LICENSE-portabletext[MIT licence].
-* textblocks-highlight-jvm and textblocks-highlight-js have grammars and styles from several projects, each under its own licence; their link:textblocks-highlight-jvm/src/main/resources/com/calpano/textblocks/highlight/jvm/NOTICE[notice] lists them.
-* textblocks-xml has tests of the W3C's XML conformance suite, under the licence of their authors; see xref:textblocks-xml/src/test/resources/xmlconf/README.adoc[their README].
+* portable-text-java has two classes modelled on `@portabletext/toolkit`, also under the link:portable-text-java/src/main/resources/META-INF/LICENSE-portabletext[MIT licence].
+* portable-text-highlight-jvm and portable-text-highlight-js include grammars and styles from several projects, each under its own licence; see the link:portable-text-highlight-jvm/src/main/resources/com/calpano/portabletext/highlight/jvm/NOTICE[notice].
+* portable-text-xml has test files from the W3C's XML conformance suite, under the licence of their authors; see xref:portable-text-xml/src/test/resources/xmlconf/README.adoc[their README].

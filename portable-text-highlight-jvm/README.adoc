@@ -1,0 +1,34 @@
+= portable-text-highlight-jvm
+:toc:
+
+Finds the tokens of source code with TextMate grammars, which the core of https://github.com/eclipse-tm4e/tm4e[Eclipse TM4E] reads.
+The kinds of tokens and the styles are those of Rouge.
+
+.Two ways to use it
+[source,java]
+----
+TextMate textMate = new TextMate();
+List<List<Highlighter.Token>> lines = textMate.tokens("int x;", "java"); // <1>
+List<Node> coloured = Highlight.apply(nodes, textMate);                  // <2>
+----
+<1> Each line has its tokens; the first is of the kind `kt`, with the text `int`.
+<2> For Portable Text, with `Highlight` of portable-text-highlight.
+
+.Parts
+`TextMate`:: Finds the tokens, and has the CSS of the styles.
+`languages.tsv`:: The grammars, their scopes, and what documents call them.
+`grammars/`, `styles/`:: Made by `tools/sync-grammars.sh`, not by hand.
+Where the grammars are from, and their licences, is in `NOTICE`, next to them.
+
+Which kind a TextMate scope is, `Scopes` of portable-text-highlight says.
+
+TM4E is under the EPL 2.0.
+It is not on Maven Central, apart from a build by NetBeans, which is the one used.
+
+[[unsupported]]
+== Languages That Are Missing
+
+The grammars come from TM4E's language pack, which is tested with its regex engine.
+Twelve more come from the npm package tm-grammars.
+Its nginx grammar is under the GPL, and its grammars for TOML, Turtle and SPARQL name no licence, so they are not here.
+The one for Svelte has patterns that the engine does not take.

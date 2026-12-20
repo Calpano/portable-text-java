@@ -1,0 +1,2 @@
+# Test files of XML are kept as they are: line ends, byte order marks, other encodings.
+portable-text-xml/src/test/resources/** -text
