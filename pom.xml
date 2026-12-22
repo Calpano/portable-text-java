@@ -18,6 +18,21 @@
     </license>
   </licenses>
 
+  <scm>
+    <url>https://github.com/Calpano/portable-text-java</url>
+    <connection>scm:git:https://github.com/Calpano/portable-text-java.git</connection>
+  </scm>
+
+  <!-- Releases go to GitHub Packages, from .github/workflows/release.yml on a tag vX.Y.Z.
+       The server id matches what actions/setup-java writes into settings.xml. -->
+  <distributionManagement>
+    <repository>
+      <id>github</id>
+      <name>GitHub Packages</name>
+      <url>https://maven.pkg.github.com/Calpano/portable-text-java</url>
+    </repository>
+  </distributionManagement>
+
   <modules>
     <module>portable-text-java</module>
     <module>portable-text-xml</module>

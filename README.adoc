@@ -52,7 +52,41 @@ If you are new here, start with portable-text-java.
 == Getting Started
 
 You need JDK 21 or later and Maven.
-The version is still `0.1.0-SNAPSHOT`, so build it and install it into your local Maven repository first:
+The releases are in link:https://github.com/Calpano/portable-text-java/packages[GitHub Packages].
+
+GitHub Packages asks for a login even to read public packages: a personal access token (classic) with the scope `read:packages`, in `~/.m2/settings.xml` as the server `github`:
+
+[source,xml]
+----
+<server>
+  <id>github</id>
+  <username>YOUR-GITHUB-NAME</username>
+  <password>YOUR-TOKEN</password>
+</server>
+----
+
+Then add the repository and the module you need to your project:
+
+[source,xml]
+----
+<repositories>
+  <repository>
+    <id>github</id>
+    <url>https://maven.pkg.github.com/Calpano/portable-text-java</url>
+  </repository>
+</repositories>
+
+<dependency>
+  <groupId>com.calpano.portabletext</groupId>
+  <artifactId>portable-text-java</artifactId>
+  <version>0.1.0</version>
+</dependency>
+----
+
+The other modules have the same `groupId` and version.
+
+.Without a login
+Build it yourself, and use the version `0.1.0-SNAPSHOT`, without the repository:
 
 [source,sh]
 ----
@@ -60,19 +94,6 @@ git clone https://github.com/Calpano/portable-text-java.git
 cd portable-text-java
 mvn install
 ----
-
-Then add the module you need to your project:
-
-[source,xml]
-----
-<dependency>
-  <groupId>com.calpano.portabletext</groupId>
-  <artifactId>portable-text-java</artifactId>
-  <version>0.1.0-SNAPSHOT</version>
-</dependency>
-----
-
-The other modules have the same `groupId` and version.
 
 [[examples]]
 == Examples
@@ -174,6 +195,10 @@ A J2CL project needs no extra dependency.
 .Generators
 `tools/sync-grammars.sh`:: Refreshes the grammars and styles of portable-text-highlight-jvm, which portable-text-highlight-js uses too.
 `tools/GenScopes.java`:: Makes `scopes.mjs` of portable-text-highlight-js from `Scopes.java` of portable-text-highlight.
+
+.Releases
+A tag `vX.Y.Z` makes `.github/workflows/release.yml` build and test everything, publish all modules as `com.calpano.portabletext:portable-text-*:X.Y.Z` to GitHub Packages, and make a GitHub release.
+The poms keep their `-SNAPSHOT` version.
 
 [[why]]
 == Related Projects
