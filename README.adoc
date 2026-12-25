@@ -79,7 +79,7 @@ Then add the repository and the module you need to your project:
 <dependency>
   <groupId>com.calpano.portabletext</groupId>
   <artifactId>portable-text-java</artifactId>
-  <version>0.1.0</version>
+  <version>0.1.1</version>
 </dependency>
 ----
 
