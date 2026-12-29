@@ -2,20 +2,21 @@
 :toc:
 :toclevels: 1
 
-Three things for Java and JavaScript:
+Four things for Java and JavaScript:
 
 . An implementation of https://github.com/portabletext/portabletext[Portable Text], with no dependencies.
 . An XML parser, which also reads broken files.
+. A reader and writer of HTML, with a sanitizer.
 . A source code highlighter.
 
-The XML parser and the highlighter build on the first: both can give their result as Portable Text.
+The others build on the first: they can give their result as Portable Text.
 
 Portable Text is a JSON format for rich text.
 Instead of a string of HTML or Markdown, a document is a list of blocks, and each block has spans of text with marks such as `strong`.
 That makes it easy to process a document in code and to render it to any format.
 
 .How it runs in JavaScript
-* Portable Text, the XML parser and the highlighter's common part are Java code that https://github.com/google/j2cl[J2CL] compiles to JavaScript as it is.
+* Portable Text, the XML parser, the HTML module and the highlighter's common part are Java code that https://github.com/google/j2cl[J2CL] compiles to JavaScript as it is.
 * The highlighting engine is not compiled: there is one for the JVM and one written in JavaScript, with the same grammars and styles.
 
 [[modules]]
@@ -32,6 +33,10 @@ That makes it easy to process a document in code and to render it to any format.
 |parse XML, also broken XML, or write it
 |link:portable-text-xml[portable-text-xml]
 |portable-text-java
+
+|turn HTML into Portable Text or back, or make HTML safe to show
+|xref:portable-text-html/README.adoc[portable-text-html]
+|portable-text-java, portable-text-xml
 
 |highlight code in Portable Text with a highlighter of my own
 |link:portable-text-highlight[portable-text-highlight]
@@ -130,6 +135,17 @@ tree.problems();         // one problem, with its position: <b> is not closed
 XmlWriter.write(tree);   // <a><b x="1">text</b></a>
 ----
 
+=== Read and Write HTML
+
+[source,java]
+----
+import com.calpano.portabletext.html.*;
+
+List<Node> nodes = HtmlToPortableText.convert("<ul><li>Some <b>bold</b> text");
+PortableTextToHtml.convert(nodes);       // HTML again, with no script in it
+HtmlObjects.resolve(nodesFromMarkdown);  // the HTML in Markdown as marks and blocks
+----
+
 === Highlight Source Code
 
 [source,java]
@@ -185,7 +201,7 @@ mvn -Pjs install    # also test portable-text-highlight-js; needs Node.js and np
 ----
 
 .Good to know
-* Code in portable-text-java, portable-text-xml and portable-text-highlight has to work with J2CL, which lacks some newer JDK methods such as `Stream.toList()`.
+* Code in portable-text-java, portable-text-xml, portable-text-html and portable-text-highlight has to work with J2CL, which lacks some newer JDK methods such as `Stream.toList()`.
 `J2clSubsetTest` in each of these modules fails if you use one.
 * Each jar contains its sources, because that is where J2CL looks for them.
 A J2CL project needs no extra dependency.
@@ -195,6 +211,7 @@ A J2CL project needs no extra dependency.
 .Generators
 `tools/sync-grammars.sh`:: Refreshes the grammars and styles of portable-text-highlight-jvm, which portable-text-highlight-js uses too.
 `tools/GenScopes.java`:: Makes `scopes.mjs` of portable-text-highlight-js from `Scopes.java` of portable-text-highlight.
+`tools/gen-html-tables.py`:: Makes `Tables.java` of portable-text-html.
 
 .Releases
 A tag `vX.Y.Z` makes `.github/workflows/release.yml` build and test everything, publish all modules as `com.calpano.portabletext:portable-text-*:X.Y.Z` to GitHub Packages, and make a GitHub release.
@@ -219,4 +236,5 @@ link:LICENSE[MIT], for all modules.
 .Parts from elsewhere
 * portable-text-java has two classes modelled on `@portabletext/toolkit`, also under the link:portable-text-java/src/main/resources/META-INF/LICENSE-portabletext[MIT licence].
 * portable-text-highlight-jvm and portable-text-highlight-js include grammars and styles from several projects, each under its own licence; see the link:portable-text-highlight-jvm/src/main/resources/com/calpano/portabletext/highlight/jvm/NOTICE[notice].
+* portable-text-html has test files from html5lib-tests, under the link:portable-text-html/src/test/resources/html5lib/LICENSE[MIT licence].
 * portable-text-xml has test files from the W3C's XML conformance suite, under the licence of their authors; see xref:portable-text-xml/src/test/resources/xmlconf/README.adoc[their README].

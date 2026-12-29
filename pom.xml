@@ -8,7 +8,7 @@
   <version>0.1.0-SNAPSHOT</version>
   <packaging>pom</packaging>
   <name>portable-text-parent</name>
-  <description>Portable Text in Java, a reader of XML, and highlighters of source code: what text-blocks, vector-shapes and others build on.</description>
+  <description>Portable Text in Java, readers of XML and HTML, and highlighters of source code: what text-blocks, vector-shapes and others build on.</description>
 
   <licenses>
     <license>
@@ -36,6 +36,7 @@
   <modules>
     <module>portable-text-java</module>
     <module>portable-text-xml</module>
+    <module>portable-text-html</module>
     <module>portable-text-highlight</module>
     <module>portable-text-highlight-jvm</module>
     <module>portable-text-highlight-js</module>

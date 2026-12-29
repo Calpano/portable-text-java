@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>com.calpano.portabletext</groupId>
+    <artifactId>portable-text-parent</artifactId>
+    <version>0.1.0-SNAPSHOT</version>
+  </parent>
+  <artifactId>portable-text-html</artifactId>
+  <name>portable-text-html</name>
+  <description>A J2CL-able reader and writer of HTML for Portable Text, and a sanitizer.</description>
+  <dependencies>
+    <dependency>
+      <groupId>com.calpano.portabletext</groupId>
+      <artifactId>portable-text-java</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <!-- Reads the SVG and MathML in HTML. It is also what vector-shapes-svg reads SVG with. -->
+    <dependency>
+      <groupId>com.calpano.portabletext</groupId>
+      <artifactId>portable-text-xml</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <!-- What the parser is compared with. -->
+    <dependency>
+      <groupId>org.jsoup</groupId>
+      <artifactId>jsoup</artifactId>
+      <version>1.24.1</version>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+</project>

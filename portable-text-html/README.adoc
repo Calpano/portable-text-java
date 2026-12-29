@@ -1,0 +1,152 @@
+= portable-text-html
+:toc:
+
+Reads HTML as Portable Text, writes Portable Text as HTML, and makes HTML safe to show.
+It needs portable-text-java and portable-text-xml only, and https://github.com/google/j2cl[J2CL] compiles it to JavaScript.
+
+[source,java]
+----
+import com.calpano.portabletext.html.*;
+
+List<Node> nodes = HtmlToPortableText.convert("<p>Some <b>bold</b> text.");
+String html = PortableTextToHtml.convert(nodes);
+
+// The HTML in Markdown or AsciiDoc, as marks and blocks:
+List<Node> resolved = HtmlObjects.resolve(MarkdownToPortableText.convert(markdown));
+
+String safe = HtmlSanitizer.sanitize(untrusted);
+----
+
+[[reading]]
+== Reading HTML
+
+It reads what is wrong as browsers do: end tags that are missing, `<b><i></b></i>`, or text between the cells of a table.
+Nothing is loaded or run.
+
+The names are those of https://github.com/Calpano/markdown-java[portable-text-markdown] and https://github.com/Calpano/adoc-java[adoc-java], so one renderer draws all of them.
+
+.What becomes of HTML
+[cols="2,3",options="header"]
+|===
+|HTML |Portable Text
+
+|`p`, `h1` to `h6`, text that is in no block
+|a block of the style `normal`, `h1` to `h6`
+
+|`b` `strong`, `i` `em` `cite` `dfn` `var`, `code` `tt` `samp`
+|the marks `strong`, `em`, `code`
+
+|`u` `ins`, `s` `strike` `del`, `mark`, `sub`, `sup`
+|the marks `underline`, `strike-through`, `highlight`, `subscript`, `superscript`
+
+|`a`
+|a mark defined as `link` with `href` and `title`; an `id` or `name` is an object `anchor`
+
+|`br`, `q`, `kbd`
+|a line break `\n`, quotation marks, an object `key` with `keys`
+
+|`ul`, `ol`, `li`
+|blocks with `listItem` `bullet`, `number`, or `task` for an item that begins with a checkbox, as in portable-text-markdown
+
+|`blockquote`, `pre`, `hr`, `img`
+|as in portable-text-markdown; an image also has `width` and `height`
+
+|`figure`
+|what is in it; `figcaption` is the title of an image, a table or code, and otherwise a paragraph
+
+|`table`
+|an object `table` with `headerRows`, `footerRows`, `alignment` and `rows` of `cells`, which can have `colSpan`, `rowSpan`, `align`, `verticalAlign`, and the `style` `header`; `caption` is the title
+
+|`dl`, `details`, `video`, `audio`
+|objects `definition-list`, `example` with `collapsible`, `video`, `audio`
+
+|`svg`, `math`
+|an object `svg` with the source in `svg`; an object `math` with the `notation` `mathml` and the source in `formula`
+
+|a comment
+|an object `comment` with `text`, in a block or between blocks.
+Between the items of a list it goes to the item before, and between the cells of a table after the table.
+
+|an `id`, `align` or `text-align` of a block
+|`anchor`, `textAlign`
+
+|`div`, `section`, `span` and the like
+|what is in them
+|===
+
+`onLoss` is told of every element that is not in the result.
+Classes, colours, fonts and other attributes are not kept, and nobody is told.
+Spaces are those that a browser shows, so an empty paragraph is nothing.
+
+[[unknown]]
+=== Elements That There Is Nothing For
+
+`Unknown.CONTENT`, the default, keeps what is in them.
+Those without text of the document, such as `script`, `iframe`, `input` or `select`, are dropped.
+`Unknown.OBJECT` keeps the tags, too, as objects `html`; it is the default of `HtmlObjects.resolve`.
+
+.What that is in practice
+[cols="2,1,1",options="header"]
+|===
+|Of 96 pages of well-known sites, with 3.6 million characters of text |Pages |Share of the text
+
+|`button` |62 |0.36 %
+|`input` |59 |none
+|`form` |47 |0.25 %
+|`label` |40 |0.71 %
+|`iframe` |19 |0.01 %
+|`small` |13 |0.10 %
+|`select`, which is dropped |10 |0.16 %
+|`fieldset` |7 |0.12 %
+|`abbr` |5 |below 0.01 %
+|===
+
+So it is what surrounds a text rather than the text itself.
+With `Unknown.OBJECT`, the same pages have 16,004 objects `html` for 34,793 blocks.
+
+`ElementCensus`, in the tests, measures this for any files.
+
+[[svg]]
+=== SVG
+
+The source of an `svg` is well-formed XML with its namespaces, also where the HTML has no quotes or end tags.
+It is read with portable-text-xml, the parser that vector-shapes reads SVG with.
+This module cannot depend on vector-shapes, which is built after it, but takes it as an option:
+
+[source,java]
+----
+Options.defaults().withSvg(svg -> SvgParser.DEFAULT.parse(svg)...)
+----
+
+[[writing]]
+== Writing HTML
+
+What `HtmlToPortableText` has read, it reads again as the same after this has written it.
+It also writes what AsciiDoc has beyond HTML, such as `callout`, `quote` with an attribution, and formulas for MathJax.
+Of what it does not know it writes the text, and tells `onLoss`; `withRenderer` is for types and marks of your own.
+
+.With the default options, no script gets into the result
+* Links and images have no address that could run a script. `withAnyAddress(true)` lets all through.
+* Objects `html` go through `HtmlSanitizer`. `withHtml` can also be `RAW`, `ESCAPED` or `SKIP`.
+* Of `svg` and `math`, only elements and attributes that are known to be safe are written.
+That leaves out `style` and `foreignObject`, so a drawing with a stylesheet of its own loses its colours; `RAW` keeps them.
+
+[[sanitizer]]
+== HtmlSanitizer
+
+It is the sanitizer of adoc-java and ddotit-core, now on the tokenizer of this module, with the same lists of what is allowed.
+`sanitize(html, true)` keeps comments, which it otherwise drops.
+`isSafeUrl` and `isSafeStyle` are there for others to use.
+
+[[tests]]
+== How It Is Tested
+
+`TokenizerTest`:: The tests of https://github.com/html5lib/html5lib-tests[html5lib], all that this repository has of them.
+`SameAsJsoupTest`:: 60,000 made-up pieces of wrong HTML give the same tree as with https://jsoup.org[jsoup].
+`HtmlToPortableTextTest`:: What becomes of what, and that writing and reading again changes nothing: for examples, and for 50,000 made-up pieces.
+`-Dfuzz=400000 -Dseed=2` makes more and others.
+A few in a million differ, all of them wrong HTML, such as a list right in a `dl`.
+`HtmlSanitizerTest`:: The attacks of adoc-java and more, on the sanitizer and on all ways through Portable Text; and that nothing takes more than linear time.
+`ResolvedHtmlTest` and `RoundtripTest` of portable-text-markdown, in markdown-java:: 200 Markdown files from GitHub, through this writer: no text and no image is lost when their HTML is resolved.
+
+By hand, on 1,173 pages, the 96 above and others from local projects: none changes when written and read again, and compiled with J2CL the result is the same as on the JVM.

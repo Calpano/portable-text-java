@@ -1,0 +1,6 @@
+= Tests of the HTML Tokenizer
+
+From https://github.com/html5lib/html5lib-tests[html5lib-tests], folder `tokenizer`, at commit `c5495c539ca8a79c3c5107f5f14010bcff9a35d5`, as they are.
+They are under the link:LICENSE[MIT licence] of their authors.
+
+Left out are the files with characters that are no characters, changes that were only proposed, and a mode that HTML no longer has.
